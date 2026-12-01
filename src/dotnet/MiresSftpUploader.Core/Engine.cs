@@ -89,9 +89,10 @@ public sealed partial class Engine : IRunEngine
         var summary = new RunSummary(run.RunId, "Finished", result.ExitCode, options.StartedBy, ModeOf(options),
             options.Trigger.ToString(), run.StartedAt, now, now, false, counts);
         var files = run.SnapshotFiles().Select(e => new RunFileOutcome(e.Source, e.Path, e.Outcome.ToString(), e.Bytes, e.DurationMs, e.Reason, e.UploadMs)).ToList();
+        var toolFiles = run.SnapshotToolFiles().Select(e => new RunFileOutcome(e.Source, e.Name, e.Outcome.ToString(), e.Bytes, 0, e.Reason)).ToList();
         try
         {
-            ReportWriter.WriteFile(path, ReportWriter.Render(new RunDetail(summary, files), format));
+            ReportWriter.WriteFile(path, ReportWriter.Render(new RunDetail(summary, files) { ToolFiles = toolFiles }, format));
             _logger.LogInformation("Report written to {Path}", path);
             return path;
         }
@@ -829,20 +830,22 @@ public sealed partial class Engine : IRunEngine
         var completedAt = _time.GetUtcNow();
         var store = run.Store;
 
-        async Task<RemoteResult> UploadAsync(string jsonName, string flatName, IReadOnlyList<string> supersedes)
+        // A Manifest file is a MiresSftpUploader file with an outcome of its own. A stable name the server refuses (Denied) is
+        // Skipped, not Failed, when the run-stamped names follow it.
+        async Task<RemoteResult> UploadAsync(string jsonName, string flatName, IReadOnlyList<string> supersedes, bool fallsBackWhenDenied)
         {
             var header = new ManifestHeader(source.Name, complete, run.RunId, run.StartedAt, completedAt,
                 ModeOf(options), _settings.ToolVersion, _settings.MachineName) { Supersedes = supersedes };
             await using var json = TemporaryFile();
             ManifestWriter.Write(json, header, failures, deferred, nodes);
             json.Position = 0;
-            var (result, jsonSha256) = await UploadFinalAsync(session, json, Join(remotePath, jsonName), ct);
+            var (result, jsonSha256) = await UploadToolFileAsync(session, source.Name, jsonName, json, Join(remotePath, jsonName), run, fallsBackWhenDenied, ct);
             if (!result.IsOk || !_settings.WriteFlatManifest) return result;
 
             await using var flat = TemporaryFile();
             ManifestWriter.WriteFlat(flat, nodes(), jsonName, jsonSha256!);
             flat.Position = 0;
-            return (await UploadFinalAsync(session, flat, Join(remotePath, flatName), ct)).Result;
+            return (await UploadToolFileAsync(session, source.Name, flatName, flat, Join(remotePath, flatName), run, fallsBackWhenDenied, ct)).Result;
         }
 
         async Task Remember(string jsonName)
@@ -856,7 +859,7 @@ public sealed partial class Engine : IRunEngine
         var refused = store?.IsManifestOverwriteRefused(_settings.Destination) == true;
         if (!refused)
         {
-            var stable = await UploadAsync(_settings.ManifestName, _settings.FlatManifestName, earlier.Where(n => n != _settings.ManifestName).ToList());
+            var stable = await UploadAsync(_settings.ManifestName, _settings.FlatManifestName, earlier.Where(n => n != _settings.ManifestName).ToList(), fallsBackWhenDenied: true);
             if (stable.IsOk)
             {
                 await Remember(_settings.ManifestName);
@@ -869,9 +872,22 @@ public sealed partial class Engine : IRunEngine
         }
 
         var stampedJson = RunStamped(_settings.ManifestName, run.RunId);
-        var uploaded = await UploadAsync(stampedJson, RunStamped(_settings.FlatManifestName, run.RunId), earlier);
+        var uploaded = await UploadAsync(stampedJson, RunStamped(_settings.FlatManifestName, run.RunId), earlier, fallsBackWhenDenied: false);
         if (uploaded.IsOk) await Remember(stampedJson);
         return uploaded;
+    }
+
+    /// <summary>Uploads one MiresSftpUploader file (a Manifest) and reports its outcome: Uploading, then Succeeded or Failed.</summary>
+    private async Task<(RemoteResult Result, string? Sha256)> UploadToolFileAsync(
+        IRemoteSession session, string source, string name, FileStream content, string finalPath, RunState run, bool fallsBackWhenDenied, CancellationToken ct)
+    {
+        var size = content.Length;
+        run.SetToolFile(source, name, FileOutcome.Uploading, null, size);
+        var (result, sha256) = await UploadFinalAsync(session, content, finalPath, ct);
+        if (result.IsOk) run.SetToolFile(source, name, FileOutcome.Succeeded, null, size);
+        else if (fallsBackWhenDenied && result.Kind == RemoteResultKind.Denied) run.SetToolFile(source, name, FileOutcome.Skipped, "The server refused to replace it; a run-stamped file is uploaded instead", size);
+        else run.SetToolFile(source, name, FileOutcome.Failed, Redact(result.Reason ?? "upload failed"), size);
+        return (result, sha256);
     }
 
     /// <summary><c>manifest.json</c> becomes <c>manifest.&lt;runId&gt;.json</c>.</summary>
@@ -1129,6 +1145,26 @@ public sealed partial class Engine : IRunEngine
             }
         }
 
+        private readonly Dictionary<(string Source, string Name), ToolFileEntry> _toolFiles = new();
+
+        /// <summary>Sets the outcome of a file the tool writes itself (a Manifest) and tells the progress consumers; such a file is in no count.</summary>
+        internal void SetToolFile(string source, string name, FileOutcome outcome, string? reason, long bytes)
+        {
+            lock (_gate) _toolFiles[(source, name)] = new ToolFileEntry(source, name, outcome, reason, bytes);
+            switch (outcome)
+            {
+                case FileOutcome.Succeeded: logger.LogInformation("{Source}/{Path}: Succeeded (MiresSftpUploader file)", source, name); break;
+                case FileOutcome.Failed: logger.LogError("{Source}/{Path}: Failed (MiresSftpUploader file: {Reason})", source, name, reason); break;
+            }
+            progress.Report(new ToolFileOutcomeChanged(source, name, outcome, reason, bytes));
+        }
+
+        public IReadOnlyList<ToolFileEntry> SnapshotToolFiles()
+        {
+            lock (_gate)
+                return _toolFiles.Values.OrderBy(e => e.Source, StringComparer.Ordinal).ThenBy(e => e.Name, StringComparer.Ordinal).ToList();
+        }
+
         public int Count(FileOutcome outcome)
         {
             lock (_gate) return _entries.Values.Count(e => !e.Carried && e.Outcome == outcome);
@@ -1166,6 +1202,8 @@ public sealed partial class Engine : IRunEngine
                     .ToList();
         }
     }
+
+    internal sealed record ToolFileEntry(string Source, string Name, FileOutcome Outcome, string? Reason, long Bytes);
 
     internal sealed partial class FileEntry(string source, string path, long size)
     {

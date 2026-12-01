@@ -116,7 +116,7 @@ public sealed class UploadTimeTests
     }
 
     [TestMethod]
-    public async Task Reports_carry_Upload_Time_as_the_last_json_field_and_the_last_csv_column()
+    public async Task Reports_carry_Upload_Time_as_the_last_json_field_and_the_csv_column_before_Kind()
     {
         var time = new FakeTimeProvider(Start);
         var source = new FakeSource("scans").Add("a.txt", "alpha");
@@ -133,10 +133,10 @@ public sealed class UploadTimeTests
             first.EnumerateObject().Select(p => p.Name).ToArray());
         Assert.AreEqual(3000L, first.GetProperty("uploadMs").GetInt64());
         var lines = (await File.ReadAllTextAsync(csv)).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
-        StringAssert.EndsWith(lines[0], ",Bytes,DurationMs,Reason,UploadMs");
+        StringAssert.EndsWith(lines[0], ",Bytes,DurationMs,Reason,UploadMs,Kind");
         // The second Run found the file unchanged: Skipped, so its Upload Time is empty.
         Assert.AreEqual("Skipped", lines[1].Split(',')[7]);
-        StringAssert.EndsWith(lines[1], ",");
+        StringAssert.EndsWith(lines[1], ",,Source");
     }
 
     [TestMethod]
