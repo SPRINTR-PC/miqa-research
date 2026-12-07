@@ -13,6 +13,7 @@ from MiqaResearch.readers.project_settings_permissions import (
     ProjectSettingsPermissions,
     get_project_settings_permissions,
 )
+from MiqaResearch.readers.project_archive import is_project_archived
 from MiqaResearch.readers.research_project_reader import get_project_connected_clinics
 
 
@@ -24,6 +25,8 @@ async def get_user_project_or_404(request, project_id):
     )
     # Drives whether the dashboard tablist offers the Project Settings tab (#450).
     research_project.show_settings_tab = (await get_project_settings_permissions(request, research_project)).can_view
+    # Drives the archived chip, banner and disabled controls (spec #449).
+    research_project.is_archived = await is_project_archived(research_project)
     return research_project
 
 

@@ -34,6 +34,9 @@ class ResearchProject(models.Model):
             "a Blinding Reveal counts only in the epoch it was made in."
         ),
     )
+    monitor_inclusion = models.BooleanField(
+        default=True,
+        help_text="Whether this project's data appears in the general monitor view (set on archive, spec #449).")
 
     class Meta:
         db_table = "mires_research_project"

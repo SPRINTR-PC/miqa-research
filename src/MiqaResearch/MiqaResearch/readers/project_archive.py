@@ -1,0 +1,44 @@
+"""Archive reads (#451, spec #449). `is_archived` is derived from the open ProjectArchive row."""
+from django.contrib.auth import get_user_model
+from django.db import models
+
+from MiqaResearch.data.models import ProjectArchive, ResearchProject
+
+User = get_user_model()
+
+
+async def is_project_archived(project: ResearchProject) -> bool:
+    return await ProjectArchive.objects.filter(project=project, unarchived_at__isnull=True).aexists()
+
+
+async def get_open_archive(project: ResearchProject) -> ProjectArchive | None:
+    return await (
+        ProjectArchive.objects.filter(project=project, unarchived_at__isnull=True)
+        .select_related("archived_by", "custodian").afirst())
+
+
+async def get_archive_history(project: ResearchProject) -> list[ProjectArchive]:
+    """Every archive cycle, newest first."""
+    queryset = ProjectArchive.objects.filter(project=project).select_related(
+        "archived_by", "custodian", "unarchived_by").order_by("-archived_at")
+    return [row async for row in queryset]
+
+
+async def has_data_deletion_started(project: ResearchProject) -> bool:
+    """Project Data Deletion arrives later (spec #449, ADR 0038); until then none has ever started."""
+    return False
+
+
+async def get_custodian_candidates(project: ResearchProject) -> list:
+    """Active users holding a role on the project, ordered by username."""
+    queryset = User.objects.filter(
+        is_active=True, researchprojectuserrolemap__project=project).distinct().order_by("username")
+    return [user async for user in queryset]
+
+
+async def get_user_projects(user, *, archived: bool) -> list[ResearchProject]:
+    """The projects the user holds a role on: archived ones only, or the active ones (the default list)."""
+    queryset = ResearchProject.objects.filter(researchprojectuserrolemap__user=user).distinct()
+    open_archives = ProjectArchive.objects.filter(project=models.OuterRef("pk"), unarchived_at__isnull=True)
+    queryset = queryset.annotate(archived_now=models.Exists(open_archives)).filter(archived_now=archived)
+    return [project async for project in queryset]
