@@ -8,6 +8,12 @@ public sealed record FileOutcomeChanged(string Source, string RelativePath, File
     long? BytesSent = null, TimeSpan? UploadTime = null) : RunEvent;
 
 /// <summary>
+/// The outcome of a file MiresSftpUploader itself writes into a Source's Remote Path (the Manifest and the Flat Manifest), not a file of
+/// the Source. <see cref="RelativePath"/> is its name as uploaded, relative to the Remote Path. Not part of any count.
+/// </summary>
+public sealed record ToolFileOutcomeChanged(string Source, string RelativePath, FileOutcome Outcome, string? Reason, long Bytes = 0) : RunEvent;
+
+/// <summary>
 /// A Dry Run's plan for one Archive. <see cref="Status"/> is WouldBuild, WouldSkip, NeedsHashing (same members, changed size or mtime),
 /// TooRecent (deferred whole) or ArchiveNameCollision. <see cref="StagingEstimate"/> is the Staging Area space a build needs.
 /// </summary>

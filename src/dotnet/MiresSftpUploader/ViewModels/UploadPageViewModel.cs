@@ -28,6 +28,8 @@ public sealed class UploadPageViewModel : ViewModelBase
     private readonly Action<Action> _post;
     private readonly ConcurrentQueue<RunEvent> _incoming = new();
     private readonly Dictionary<(string Source, string Path), FileRowViewModel> _rows = [];
+    /// <summary>Rows of the files MiresSftpUploader writes itself (the Manifest): listed, but in no tile and no total.</summary>
+    private readonly Dictionary<(string Source, string Path), FileRowViewModel> _toolRows = [];
     private readonly Dictionary<FileOutcome, int> _counts = [];
     private readonly Dictionary<TransferKey, UploadProgressViewModel> _uploads = [];
     private string _totalUploadSpeedText = "";
@@ -352,6 +354,9 @@ public sealed class UploadPageViewModel : ViewModelBase
                     Apply(file);
                     changed = true;
                     break;
+                case ToolFileOutcomeChanged tool:
+                    ApplyToolFile(tool);
+                    break;
                 case UploadProgress progress:
                     ApplyProgress(progress);
                     break;
@@ -390,6 +395,24 @@ public sealed class UploadPageViewModel : ViewModelBase
         if (row.Outcome != FileOutcome.Uploading && row.Progress is { } done) RemoveUpload(done);
         _counts[row.Outcome] = Count(row.Outcome) + 1;
 
+        var visible = IsVisible(row);
+        if (visible && (isNew || !wasVisible)) Files.Add(row);
+        else if (!visible && wasVisible) Files.Remove(row);
+    }
+
+    /// <summary>A Manifest file of the Run, as a row marked as a MiresSftpUploader file. Not counted in the tiles.</summary>
+    private void ApplyToolFile(ToolFileOutcomeChanged change)
+    {
+        var key = (change.Source, change.RelativePath);
+        var isNew = !_toolRows.TryGetValue(key, out var row);
+        if (isNew)
+        {
+            row = new FileRowViewModel(change.Source, change.RelativePath);
+            _toolRows[key] = row;
+            _order.Add(row);
+        }
+        var wasVisible = !isNew && IsVisible(row!);
+        row!.Update(change.Outcome, change.Reason is { Length: > 0 } reason ? $"MiresSftpUploader file: {reason}" : "MiresSftpUploader file");
         var visible = IsVisible(row);
         if (visible && (isNew || !wasVisible)) Files.Add(row);
         else if (!visible && wasVisible) Files.Remove(row);
@@ -469,6 +492,7 @@ public sealed class UploadPageViewModel : ViewModelBase
     private void ClearFiles()
     {
         _rows.Clear();
+        _toolRows.Clear();
         _order.Clear();
         _counts.Clear();
         Files.Clear();

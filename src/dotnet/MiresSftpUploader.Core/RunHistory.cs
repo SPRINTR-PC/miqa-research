@@ -38,7 +38,11 @@ public sealed record RunSummary(
 public sealed record RunFileOutcome(string Source, string RelativePath, string Outcome, long Bytes, long DurationMs, string? Reason, long? UploadMs = null);
 
 /// <summary><see cref="UploadedBytes"/> is the sum of Bytes over the Succeeded rows of the Run (what it delivered), read beside the counts.</summary>
-public sealed record RunDetail(RunSummary Summary, IReadOnlyList<RunFileOutcome> Files, long UploadedBytes = 0);
+/// <summary><see cref="ToolFiles"/> are the Manifest files the Run wrote itself; only a Report carries them, the Run History does not store them.</summary>
+public sealed record RunDetail(RunSummary Summary, IReadOnlyList<RunFileOutcome> Files, long UploadedBytes = 0)
+{
+    public IReadOnlyList<RunFileOutcome> ToolFiles { get; init; } = [];
+}
 
 /// <summary>What the History page needs from the Run History; <see cref="RunHistory"/> is the implementation, view-model tests use a fake.</summary>
 public interface IRunHistory

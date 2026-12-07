@@ -110,6 +110,10 @@ _Avoid_: Versioned Manifest, Manifest copy
 The optional companion to the Manifest in `sha256sum -c` format, listing only the objects physically present on the server (plain files and Archives).
 _Avoid_: Checksum list
 
+**Tool file**:
+A file MiresSftpUploader writes into a Source's Remote Path itself: the Manifest and the Flat Manifest (under their stable or run-stamped names). It has an outcome of its own (Uploading, Succeeded, Failed, or Skipped when the server refused the stable name), shown in the file list and in the Report (`toolFiles` in JSON, `Kind` = `Tool` in CSV). It is never a Source file: it is in no count, no Manifest and no Post-upload Move, and a failed one keeps its exit code. The Run History does not store it.
+_Avoid_: Generated file, system file
+
 **In-progress Marker**:
 A small file on the server that exists while a Run is uploading a Source, so consumers know the Manifest may be stale. Removed at the end of the Run; skipped when the account cannot delete.
 _Avoid_: Lock file, flag file

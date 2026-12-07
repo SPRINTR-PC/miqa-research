@@ -79,17 +79,30 @@ internal static class ReportWriter
                 json.WriteEndObject();
             }
             json.WriteEndArray();
+
+            json.WriteStartArray("toolFiles");
+            foreach (var file in run.ToolFiles)
+            {
+                json.WriteStartObject();
+                json.WriteString("source", file.Source);
+                json.WriteString("path", file.RelativePath);
+                json.WriteString("outcome", file.Outcome);
+                json.WriteNumber("bytes", file.Bytes);
+                if (file.Reason is null) json.WriteNull("reason"); else json.WriteString("reason", file.Reason);
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
             json.WriteEndObject();
         }
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
-    /// <summary>One row per file; the Run columns repeat on every row so each row stands alone. CRLF line ends, RFC 4180 quoting.</summary>
+    /// <summary>One row per file, <c>Kind</c> telling a Source file from a MiresSftpUploader file (Manifest); the Run columns repeat on every row so each row stands alone. CRLF line ends, RFC 4180 quoting.</summary>
     private static string Csv(RunDetail run)
     {
         var summary = run.Summary;
-        var text = new StringBuilder("RunId,StartedAt,Status,ExitCode,StartedBy,Source,Path,Outcome,Bytes,DurationMs,Reason,UploadMs\r\n");
-        foreach (var file in run.Files)
+        var text = new StringBuilder("RunId,StartedAt,Status,ExitCode,StartedBy,Source,Path,Outcome,Bytes,DurationMs,Reason,UploadMs,Kind\r\n");
+        foreach (var (file, kind) in run.Files.Select(f => (f, "Source")).Concat(run.ToolFiles.Select(f => (f, "Tool"))))
         {
             text.AppendJoin(',',
                 summary.RunId.ToString(),
@@ -103,7 +116,8 @@ internal static class ReportWriter
                 file.Bytes.ToString(CultureInfo.InvariantCulture),
                 file.DurationMs.ToString(CultureInfo.InvariantCulture),
                 Quote(file.Reason ?? ""),
-                file.UploadMs?.ToString(CultureInfo.InvariantCulture) ?? "");
+                file.UploadMs?.ToString(CultureInfo.InvariantCulture) ?? "",
+                kind);
             text.Append("\r\n");
         }
         return text.ToString();
