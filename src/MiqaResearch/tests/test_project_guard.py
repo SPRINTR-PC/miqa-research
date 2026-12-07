@@ -521,7 +521,7 @@ EXEMPT = {
     "participant_keys": {
         name: "ETL loader path, load_jsonl guard (#453)" for name in (
             "link_study_keys", "ensure_linked_key", "link_keys_from_mapping", "fill_mapped_demographics")},
-    "project_archive": {"archive_project": "archive action", "unarchive_project": "unarchive action"},
+    "project_archive": {"archive_project": "archive action", "unarchive_project": "unarchive action", "update_archive_settings": "custodian/date/flag stay editable while archived"},
     "project_documents": {
         name: "Project Document actions are records-keeping" for name in (
             "create_project_document", "add_document_version", "deprecate_document_version",
