@@ -75,6 +75,9 @@ from .dashboard.index import index as dashboard_index
 from .dashboard.project import project as dashboard_project
 from .dashboard.project_settings import project_settings as dashboard_tab_project_settings
 from .dashboard.project_settings import project_settings_archive as dashboard_tab_project_settings_archive
+from .dashboard.project_settings import (
+    project_settings_archive_settings as dashboard_tab_project_settings_archive_settings,
+)
 from .dashboard.project_settings import project_settings_unarchive as dashboard_tab_project_settings_unarchive
 from .dashboard.project_settings import project_settings_content as dashboard_tab_project_settings_content
 from .dashboard.project_settings import (

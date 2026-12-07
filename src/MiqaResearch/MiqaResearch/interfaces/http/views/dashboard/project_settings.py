@@ -13,10 +13,12 @@ from MiqaResearch.actions.project_archive import (
     UnarchiveBlocked,
     archive_project,
     unarchive_project,
+    update_archive_settings,
 )
 from MiqaResearch.actions.project_settings import ProjectNameTaken, update_project_general
 from MiqaResearch.interfaces.http.forms.project_settings import (
     ProjectArchiveForm,
+    ProjectArchiveSettingsForm,
     ProjectGeneralForm,
     ProjectUnarchiveForm,
 )
@@ -47,7 +49,13 @@ _SECTIONS = {
 }
 
 
-def _section(request) -> str:
+def _section(request, permissions) -> str:
+    """Managers fall back to General for an unknown section. The Custodian-only variant (#455) has the Archive
+    section alone; any other section is a 404."""
+    if not permissions.is_manager:
+        if request.GET.get("section", SECTION_ARCHIVE) != SECTION_ARCHIVE:
+            raise Http404()
+        return SECTION_ARCHIVE
     section = request.GET.get("section", SECTION_GENERAL)
     return section if section in _SECTIONS else SECTION_GENERAL
 
@@ -57,22 +65,36 @@ def _label(key, name, project):
 
 
 async def _section_context(
-        project, section, *, general_form=None, general_saved=False, archive_form=None, unarchive_form=None,
-        archive_error=None) -> dict:
+        project, section, permissions, *, general_form=None, general_saved=False, archive_form=None, unarchive_form=None,
+        archive_settings_form=None, archive_error=None) -> dict:
     _name, _icon, panel = _SECTIONS[section]
     context = {
         "settings_section": section,
         "settings_section_label": _label(section, _name, project),
         "settings_section_panel": panel,
         "settings_sections": [
-            (key, _label(key, name, project), icon) for key, (name, icon, _panel) in _SECTIONS.items()],
+            (key, _label(key, name, project), icon) for key, (name, icon, _panel) in _SECTIONS.items()
+            if permissions.is_manager or key == SECTION_ARCHIVE],
+        "settings_permissions": permissions,
     }
     if section == SECTION_ARCHIVE:
         context["archive_history"] = await get_archive_history(project)
         context["open_archive"] = await get_open_archive(project)
         context["archive_error"] = archive_error
         if project.is_archived:
-            context["unarchive_form"] = unarchive_form or ProjectUnarchiveForm()
+            open_archive = context["open_archive"]
+            context["custodian_deactivated"] = bool(
+                open_archive and not open_archive.custodian.is_active and permissions.can_see_custodian_warning)
+            if permissions.can_edit_archive_settings and open_archive:
+                context["archive_settings_form"] = archive_settings_form or ProjectArchiveSettingsForm(
+                    custodians=await get_custodian_candidates(project),
+                    current_date=open_archive.deletion_eligible_date,
+                    initial={
+                        "custodian": str(open_archive.custodian_id),
+                        "deletion_eligible_date": open_archive.deletion_eligible_date,
+                        "monitor_inclusion": project.monitor_inclusion})
+            if permissions.can_archive:
+                context["unarchive_form"] = unarchive_form or ProjectUnarchiveForm()
         else:
             custodians = await get_custodian_candidates(project)
             context["archive_form"] = archive_form or ProjectArchiveForm(custodians=custodians)
@@ -86,8 +108,8 @@ async def _section_context(
 
 @htmx_login_required
 async def project_settings(request, project_id):
-    project, _permissions = await get_user_settings_project_or_404(request, project_id)
-    context = await _section_context(project, _section(request))
+    project, permissions = await get_user_settings_project_or_404(request, project_id)
+    context = await _section_context(project, _section(request, permissions), permissions)
 
     if _is_partial_request(request):
         return _htmx_tab_response(
@@ -98,11 +120,11 @@ async def project_settings(request, project_id):
 
 @htmx_login_required
 async def project_settings_content(request, project_id):
-    project, _permissions = await get_user_settings_project_or_404(request, project_id)
+    project, permissions = await get_user_settings_project_or_404(request, project_id)
 
     if _is_partial_request(request):
-        section = _section(request)
-        context = await _section_context(project, section)
+        section = _section(request, permissions)
+        context = await _section_context(project, section, permissions)
         return _htmx_tab_response(
             request, _SECTIONS[section][2], project, TAB, extra_context=context,
             with_sidebar=True, sidebar_template=SIDEBAR)
@@ -112,7 +134,9 @@ async def project_settings_content(request, project_id):
 
 @htmx_login_required
 async def project_settings_general_update(request, project_id):
-    project, _permissions = await get_user_settings_project_or_404(request, project_id)
+    project, permissions = await get_user_settings_project_or_404(request, project_id)
+    if not permissions.can_edit_general:
+        raise Http404()
 
     form = ProjectGeneralForm(request.POST)
     saved = False
@@ -125,14 +149,14 @@ async def project_settings_general_update(request, project_id):
             form.add_error("name", gettext("A project with this name already exists."))
 
     context = await _section_context(
-        project, SECTION_GENERAL, general_form=None if saved else form, general_saved=saved)
+        project, SECTION_GENERAL, permissions, general_form=None if saved else form, general_saved=saved)
     return _htmx_tab_response(
         request, _SECTIONS[SECTION_GENERAL][2], project, TAB, extra_context=context,
         with_sidebar=True, sidebar_template=SIDEBAR)
 
 
-async def _section_response(request, project, section, **context_kwargs):
-    context = await _section_context(project, section, **context_kwargs)
+async def _section_response(request, project, permissions, section, **context_kwargs):
+    context = await _section_context(project, section, permissions, **context_kwargs)
     return _htmx_tab_response(
         request, _SECTIONS[section][2], project, TAB, extra_context=context,
         with_sidebar=True, sidebar_template=SIDEBAR)
@@ -162,7 +186,7 @@ async def project_settings_archive(request, project_id):
             error = gettext("The Consent Project cannot be archived: every project's consent ETL depends on it.")
         except CustodianRequired:
             error = gettext("An Archive Custodian is required.")
-    return await _section_response(request, project, SECTION_ARCHIVE, archive_form=form, archive_error=error)
+    return await _section_response(request, project, permissions, SECTION_ARCHIVE, archive_form=form, archive_error=error)
 
 
 @htmx_login_required
@@ -185,4 +209,31 @@ async def project_settings_unarchive(request, project_id):
             form, error = None, gettext("This project is not archived.")
         except UnarchiveBlocked:
             error = gettext("The project's data deletion has started; it can no longer be unarchived.")
-    return await _section_response(request, project, SECTION_ARCHIVE, unarchive_form=form, archive_error=error)
+    return await _section_response(request, project, permissions, SECTION_ARCHIVE, unarchive_form=form, archive_error=error)
+
+
+@htmx_login_required
+async def project_settings_archive_settings(request, project_id):
+    project, permissions = await get_user_settings_project_or_404(request, project_id)
+    if not permissions.can_edit_archive_settings:
+        raise Http404()
+
+    open_archive = await get_open_archive(project)
+    form = None
+    error = None
+    if open_archive is None:
+        error = gettext("This project is not archived.")
+    else:
+        form = ProjectArchiveSettingsForm(
+            request.POST, custodians=await get_custodian_candidates(project),
+            current_date=open_archive.deletion_eligible_date)
+        if form.is_valid():
+            data = form.cleaned_data
+            await update_archive_settings(
+                project=project, edited_by=await request.auser(), custodian=data["custodian"],
+                deletion_eligible_date=data["deletion_eligible_date"],
+                monitor_inclusion=data["monitor_inclusion"], request=request)
+            project.monitor_inclusion = data["monitor_inclusion"]
+            form = None
+    return await _section_response(
+        request, project, permissions, SECTION_ARCHIVE, archive_settings_form=form, archive_error=error)
