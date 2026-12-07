@@ -72,7 +72,7 @@ def test_writes_a_search_index_with_one_entry_per_section(tmp_path):
     user = json.loads((tmp_path / "user" / "en" / "search.json").read_text(encoding="utf-8"))
     native = next(entry for entry in user if entry["title"] == "Native scripts")
     assert native["page"] == "src/etl-pipelines"
-    assert native["anchor"] == "native-scripts"
+    assert native["anchor"] == "heading-etl-pipelines-native"
     assert native["breadcrumb"] == ["ETL Pipelines", "Creating a custom script"]
     assert "¶" not in native["text"] and "<" not in native["text"]
 
