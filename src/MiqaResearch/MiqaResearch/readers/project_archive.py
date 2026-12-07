@@ -2,7 +2,7 @@
 from django.contrib.auth import get_user_model
 from django.db import models
 
-from MiqaResearch.data.models import ProjectArchive, ResearchProject
+from MiqaResearch.data.models import ProjectArchive, ProjectDataDeletion, ResearchProject
 
 User = get_user_model()
 
@@ -40,8 +40,8 @@ async def get_archive_history(project: ResearchProject) -> list[ProjectArchive]:
 
 
 async def has_data_deletion_started(project: ResearchProject) -> bool:
-    """Project Data Deletion arrives later (spec #449, ADR 0038); until then none has ever started."""
-    return False
+    """True once any ProjectDataDeletion exists for the project, whatever its status (ADR 0038)."""
+    return await ProjectDataDeletion.objects.filter(project=project).aexists()
 
 
 async def get_custodian_candidates(project: ResearchProject) -> list:

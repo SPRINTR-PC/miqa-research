@@ -82,11 +82,14 @@ from .dashboard.project_settings import project_settings_archive as dashboard_ta
 from .dashboard.project_settings import (
     project_settings_archive_settings as dashboard_tab_project_settings_archive_settings,
 )
-from .dashboard.project_settings import project_settings_unarchive as dashboard_tab_project_settings_unarchive
 from .dashboard.project_settings import project_settings_content as dashboard_tab_project_settings_content
+from .dashboard.project_settings import (
+    project_settings_data_deletion as dashboard_tab_project_settings_data_deletion,
+)
 from .dashboard.project_settings import (
     project_settings_general_update as dashboard_tab_project_settings_general_update,
 )
+from .dashboard.project_settings import project_settings_unarchive as dashboard_tab_project_settings_unarchive
 from .dashboard.tabs import consent_statistics as dashboard_tab_consent_statistics
 from .dashboard.tabs import consent_statistics_content as dashboard_tab_consent_statistics_content
 from .dashboard.tabs import etl_pipelines as dashboard_tab_etl_pipelines

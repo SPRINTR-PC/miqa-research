@@ -15,13 +15,20 @@ from MiqaResearch.actions.project_archive import (
     unarchive_project,
     update_archive_settings,
 )
+from MiqaResearch.actions.project_data_deletion import (
+    DataDeletionNotAllowed,
+    DeletionNoteRequired,
+    request_project_data_deletion,
+)
 from MiqaResearch.actions.project_settings import ProjectNameTaken, update_project_general
 from MiqaResearch.interfaces.http.forms.project_settings import (
     ProjectArchiveForm,
     ProjectArchiveSettingsForm,
+    ProjectDataDeletionForm,
     ProjectGeneralForm,
     ProjectUnarchiveForm,
 )
+from MiqaResearch.readers import project_data_deletion as deletion_reader
 from MiqaResearch.readers.project_archive import get_archive_history, get_custodian_candidates, get_open_archive
 from MiqaResearch.readers.project_settings import get_project_pis
 
@@ -61,13 +68,24 @@ def _section(request, permissions) -> str:
     return section if section in _SECTIONS else SECTION_GENERAL
 
 
+def _block_messages():
+    return {
+        deletion_reader.BLOCK_NO_DATE: _("No Deletion Eligible Date is set, so the data cannot be deleted."),
+        deletion_reader.BLOCK_DATE_NOT_REACHED: _("The Deletion Eligible Date has not been reached yet."),
+        deletion_reader.BLOCK_RUN_OPEN: _("A data deletion is already running."),
+        deletion_reader.BLOCK_NOT_ARCHIVED: _("The project is not archived."),
+        deletion_reader.BLOCK_NOT_ALLOWED: _("Only the Archive Custodian or a Superuser may delete the data."),
+    }
+
+
 def _label(key, name, project):
     return _("Archive & retention") if key == SECTION_ARCHIVE and project.is_archived else name
 
 
 async def _section_context(
         project, section, permissions, *, request=None, general_form=None, general_saved=False, archive_form=None,
-        unarchive_form=None, archive_settings_form=None, archive_error=None) -> dict:
+        unarchive_form=None, archive_settings_form=None, archive_error=None, deletion_form=None,
+        deletion_error=None) -> dict:
     _name, _icon, panel = _SECTIONS[section]
     context = {
         "settings_section": section,
@@ -94,7 +112,16 @@ async def _section_context(
                         "custodian": str(open_archive.custodian_id),
                         "deletion_eligible_date": open_archive.deletion_eligible_date,
                         "monitor_inclusion": project.monitor_inclusion})
-            if permissions.can_archive:
+            context["data_deleted_at"] = await deletion_reader.get_data_deleted_at(project)
+            context["deletion_runs"] = await deletion_reader.get_data_deletion_runs(project)
+            context["deletion_error"] = deletion_error
+            if permissions.can_delete_data:
+                decision = await deletion_reader.get_data_deletion_decision(await request.auser(), project)
+                context["deletion_blocked"] = None if decision.allowed else _block_messages()[decision.reason]
+                if decision.allowed:
+                    context["deletion_counts"] = await deletion_reader.acount_project_data(project)
+                    context["deletion_form"] = deletion_form or ProjectDataDeletionForm(project_name=project.name)
+            if permissions.can_archive and not context["deletion_runs"]:
                 context["unarchive_form"] = unarchive_form or ProjectUnarchiveForm()
         else:
             custodians = await get_custodian_candidates(project)
@@ -244,3 +271,25 @@ async def project_settings_archive_settings(request, project_id):
             form = None
     return await _section_response(
         request, project, permissions, SECTION_ARCHIVE, archive_settings_form=form, archive_error=error)
+
+
+@htmx_login_required
+async def project_settings_data_deletion(request, project_id):
+    project, permissions = await get_user_settings_project_or_404(request, project_id)
+    if not permissions.can_delete_data:
+        raise Http404()
+
+    form = ProjectDataDeletionForm(request.POST, project_name=project.name)
+    error = None
+    if form.is_valid():
+        try:
+            await request_project_data_deletion(
+                project=project, requested_by=await request.auser(), note_md=form.cleaned_data["note_md"],
+                request=request)
+            form = None
+        except DataDeletionNotAllowed as exc:
+            form, error = None, _block_messages()[exc.reason]
+        except DeletionNoteRequired:
+            error = gettext("A note is required.")
+    return await _section_response(
+        request, project, permissions, SECTION_ARCHIVE, deletion_form=form, deletion_error=error)

@@ -491,6 +491,9 @@ EXEMPT = {
     "participant_keys": {
         name: "ETL loader path, load_jsonl guard (#453)" for name in (
             "link_study_keys", "ensure_linked_key", "link_keys_from_mapping", "fill_mapped_demographics")},
+    "project_data_deletion": {
+        "request_project_data_deletion": "deletion action, Custodian or Superuser on an archived project (ADR 0038)",
+        "run_project_data_deletion": "deletion run: deletes the frozen project's data (ADR 0038)"},
     "project_archive": {"archive_project": "archive action", "unarchive_project": "unarchive action"},
     "project_documents": {
         name: "Project Document actions are records-keeping" for name in (
