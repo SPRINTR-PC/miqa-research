@@ -1,0 +1,37 @@
+{% get_current_language as LANGUAGE_CODE %}
+<div class="space-y-4" id="project-documents-tab">
+  <div class="rounded-lg border bg-card text-card-foreground shadow-sm">
+    <table class="w-full text-sm" id="project-documents-table">
+      <thead>
+        <tr class="text-left text-muted-foreground">
+          <th class="p-3">{% translate "Document" %}</th>
+          <th class="p-3">{% translate "Kind" %}</th>
+          <th class="p-3">{% translate "Version in force" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in document_rows %}
+        <tr class="cursor-pointer hover:bg-muted{% if selected_document and selected_document.id == row.document.id %} bg-muted{% endif %}"
+          hx-get="{% url 'dashboard_tab_documents' project.id %}?document={{ row.document.id }}"
+          hx-target="#dashboard-tab-panel" hx-swap="innerHTML" hx-push-url="true">
+          <td class="p-3">
+            <p class="font-medium">{{ row.document.label }}</p>
+            {% if row.document.description %}<p class="text-muted-foreground">{{ row.document.description }}</p>{% endif %}
+          </td>
+          <td class="p-3">{{ row.document.get_kind_display }}</td>
+          <td class="p-3">
+            {% if row.in_force %}
+              v{{ row.in_force.number }}, {% translate "valid from" %} {{ row.in_force.valid_from|date:"Y-m-d" }}{% if row.in_force.reference %} ({{ row.in_force.reference }}){% endif %}
+            {% else %}
+              <span class="text-muted-foreground">{% translate "None in force" %}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div id="project-document-detail" class="space-y-4">
+    {% include "01_dashboard/_panel_project_document_detail.html" %}
+  </div>
+</div>

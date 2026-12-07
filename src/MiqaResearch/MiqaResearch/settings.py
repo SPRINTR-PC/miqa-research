@@ -99,6 +99,7 @@ env = environ.Env(
     MIRES_PROJECT_DOCUMENT_STORAGE_BACKEND=(str, "local"),
     MIRES_PROJECT_DOCUMENT_S3_BUCKET=(str, None),
     MIRES_PROJECT_DOCUMENT_MAX_BYTES=(int, 50 * 1024 * 1024),
+    MIRES_PARTICIPANT_INFORMATION_BULK_RECOMPUTE_THRESHOLD=(int, 5000),
     MIRES_ETL_SYNC_NATIVE_SCRIPTS_ON_MIGRATE=(bool, True),
     MIRES_ETL_STORAGES=(str, "[]"),
     MIRES_SANDBOX_BACKEND=(str, "compose"),
@@ -224,6 +225,8 @@ PROJECT_DOCUMENT_S3_ACCESS_KEY_ID: str | None = env("MIRES_PROJECT_DOCUMENT_S3_A
 PROJECT_DOCUMENT_S3_SECRET_ACCESS_KEY: str | None = env("MIRES_PROJECT_DOCUMENT_S3_SECRET_ACCESS_KEY")
 # Max size in bytes of one Document Version file (default 50 MB).
 PROJECT_DOCUMENT_MAX_BYTES: int = env("MIRES_PROJECT_DOCUMENT_MAX_BYTES")
+# Consents above this count are relinked by a background job when a Participant Information Mapping changes (#460).
+PARTICIPANT_INFORMATION_BULK_RECOMPUTE_THRESHOLD: int = env("MIRES_PARTICIPANT_INFORMATION_BULK_RECOMPUTE_THRESHOLD")
 
 # ETL scripts (#144): global default for the max EtlScriptVersion.source size,
 # in bytes. EtlProjectSettings.max_script_source_bytes overrides this per

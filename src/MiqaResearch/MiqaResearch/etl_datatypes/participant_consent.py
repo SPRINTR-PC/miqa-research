@@ -20,6 +20,7 @@ from MiqaResearch.data.models import (
     ResearchProject,
     StudyParticipant,
 )
+from MiqaResearch.readers.participant_information_mapping import derive_document_version_id, get_mapping_lookup_sync
 from mires_etl.schemas.participant_consent import ParticipantConsentRowSchema
 
 from .exceptions import AmbiguousParticipantReference
@@ -30,6 +31,8 @@ from .registry import LoadResult, register_loader
 def load_participant_consent_rows(
         *, project: ResearchProject, etl_job, rows: list[ParticipantConsentRowSchema], inputs=None) -> LoadResult:
     created = updated = 0
+    # Derived link (#460): resolved from the Participant Information Mapping at every load.
+    mapping_lookup = get_mapping_lookup_sync(project.id)
     for row in rows:
         participant = _get_or_create_participant(project, row)
         consent_type, _ = ParticipantConsentType.objects.get_or_create(
@@ -45,6 +48,8 @@ def load_participant_consent_rows(
                 "consent_revoked_date": row.consent_revoked_date,
                 "clinic": clinic,
                 "participant_information_version": row.participant_information_version,
+                "participant_information_document_version_id": derive_document_version_id(
+                    mapping_lookup, row.participant_information_version),
                 "source": row.source,
             },
         )

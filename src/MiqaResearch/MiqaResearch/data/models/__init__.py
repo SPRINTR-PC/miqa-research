@@ -19,6 +19,7 @@ from .etl_source_location import EtlSourceLocation
 from .etl_storage import EtlStorage
 from .measurement import Measurement
 from .oidc_role_mapping import OIDCRoleMapping
+from .participant_information_mapping import ParticipantInformationMapping
 from .participant_key import ParticipantKey
 from .project_document import ProjectDocument, ProjectDocumentVersion
 from .prom_data import ParsedPromForm, PromData, PromFormTemplate
