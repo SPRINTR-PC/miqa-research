@@ -78,3 +78,23 @@ class ParticipantInformationMappingForm(forms.Form):
     def __init__(self, *args, version_choices=(), **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["version"].choices = [("", _("Unmapped"))] + list(version_choices)
+
+
+class ProjectDataDeletionForm(forms.Form):
+    """Confirmation of an irreversible data deletion (#456, ADR 0038): the project's name typed out, the
+    irreversibility box ticked and a required note."""
+    confirm_name = forms.CharField(label=_("Type the project name to confirm"), max_length=100)
+    irreversible = forms.BooleanField(
+        label=_("I understand this cannot be undone"), error_messages={"required": _("Tick the box to confirm.")})
+    note_md = forms.CharField(
+        label=_("Note (Markdown)"), max_length=REASON_MAX_LENGTH, widget=forms.Textarea(attrs={"rows": 3}))
+
+    def __init__(self, *args, project_name, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._project_name = project_name
+
+    def clean_confirm_name(self):
+        name = self.cleaned_data["confirm_name"]
+        if name != self._project_name:
+            raise forms.ValidationError(_("The name does not match the project."))
+        return name

@@ -10,6 +10,7 @@ from .etl_orchestrator.tasks import (
     recover_stuck_etl_jobs,
     run_etl_job,
 )
+from .project_data_deletion import run_project_data_deletion_task
 
 # The OCR task needs the `ocr` dependency group (pymupdf, opencv, pytesseract), which only the OCR
 # image and dev environments install. Import it only where those are present; elsewhere, enqueue by

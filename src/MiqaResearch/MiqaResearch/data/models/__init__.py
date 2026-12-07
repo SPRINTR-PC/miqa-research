@@ -21,9 +21,10 @@ from .measurement import Measurement
 from .oidc_role_mapping import OIDCRoleMapping
 from .participant_information_mapping import ParticipantInformationMapping
 from .participant_key import ParticipantKey
+from .project_archive import ProjectArchive
+from .project_data_deletion import ProjectDataDeletion
 from .project_document import ProjectDocument, ProjectDocumentVersion
 from .prom_data import ParsedPromForm, PromData, PromFormTemplate
-from .project_archive import ProjectArchive
 from .research_project import ResearchProject, ResearchProjectRole, ResearchProjectUserRoleMap
 from .study_participant import StudyParticipant
 from .visit_occurrence import VisitOccurrence

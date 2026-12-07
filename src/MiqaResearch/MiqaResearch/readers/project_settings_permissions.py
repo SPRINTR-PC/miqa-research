@@ -40,6 +40,12 @@ class ProjectSettingsPermissions:
         return self.is_manager
 
     @property
+    def can_delete_data(self) -> bool:
+        """Role gate for the data deletion action (ADR 0038): the Custodian or a Superuser, not other staff. The
+        project state (archived, date reached, no open run) is checked by `decide_data_deletion`."""
+        return self.is_superuser or self.is_custodian
+
+    @property
     def can_see_custodian_warning(self) -> bool:
         return self.is_superuser or self.is_staff
 

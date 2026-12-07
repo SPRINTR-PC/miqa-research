@@ -36,6 +36,47 @@
   </form>
 </div>
 {% endif %}
+{% if data_deleted_at %}
+<p id="data-deleted-summary" class="rounded-md border p-3 text-sm">{% blocktranslate with at=data_deleted_at|date:"Y-m-d" %}Data deleted on {{ at }}.{% endblocktranslate %}</p>
+{% endif %}
+{% if deletion_error %}<p class="etl-form-error" role="alert">{{ deletion_error }}</p>{% endif %}
+{% if deletion_runs %}
+<div id="data-deletion-runs" class="rounded-lg border bg-card text-card-foreground shadow-sm p-6 space-y-2">
+  <p class="font-medium">{% translate "Data deletion runs" %}</p>
+  {% for run in deletion_runs %}
+  <div class="text-sm border-t pt-2">
+    <p>{% blocktranslate with by=run.requested_by.username at=run.requested_at|date:"Y-m-d H:i" status=run.status %}Requested by {{ by }} on {{ at }}: {{ status }}{% endblocktranslate %}</p>
+    {% if run.error %}<p class="etl-form-error">{{ run.error }}</p>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% if deletion_blocked %}
+<p id="data-deletion-blocked" class="text-sm text-muted-foreground">{{ deletion_blocked }}</p>
+{% endif %}
+{% if deletion_form %}
+<div id="data-deletion" class="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
+  <p class="font-medium mb-2">{% translate "Delete project data" %}</p>
+  <p class="text-sm text-muted-foreground">{% translate "Permanently deletes the following. The project, roles, sites, goals, ETL configuration, documents, archive records and audit log are kept. Source buckets and backups are not touched." %}</p>
+  <ul class="text-sm list-disc pl-5 mb-2">
+    {% for key, label, count in deletion_counts %}<li>{{ label }}: {{ count }}</li>{% endfor %}
+  </ul>
+  <form method="post" hx-post="{% url 'dashboard_tab_project_settings_data_deletion' project.id %}" hx-target="#project-settings-section-panel" hx-swap="innerHTML"
+    hx-confirm="{% translate 'Permanently delete all data of this project?' %}">
+    {% csrf_token %}
+    <label class="etl-field"><span>{{ deletion_form.confirm_name.label }}</span>{{ deletion_form.confirm_name }}
+      {% for error in deletion_form.confirm_name.errors %}<p class="etl-form-error">{{ error }}</p>{% endfor %}
+    </label>
+    <label class="etl-field">{{ deletion_form.irreversible }} <span>{{ deletion_form.irreversible.label }}</span>
+      {% for error in deletion_form.irreversible.errors %}<p class="etl-form-error">{{ error }}</p>{% endfor %}
+    </label>
+    <label class="etl-field"><span>{{ deletion_form.note_md.label }}</span>{{ deletion_form.note_md }}
+      {% for error in deletion_form.note_md.errors %}<p class="etl-form-error">{{ error }}</p>{% endfor %}
+    </label>
+    <button class="btn btn-danger" type="submit">{% translate "Delete project data" %}</button>
+  </form>
+</div>
+{% endif %}
 {% if unarchive_form %}
 <div class="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
   <p class="font-medium mb-2">{% translate "Unarchive" %}</p>
