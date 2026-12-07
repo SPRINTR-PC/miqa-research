@@ -39,6 +39,32 @@ class ProjectArchiveForm(forms.Form):
         return date
 
 
+class ProjectArchiveSettingsForm(forms.Form):
+    """Post-archive edit of Custodian, Deletion Eligible Date and monitor flag (#455). An unchanged date is kept even
+    if it is now in the past."""
+    custodian = forms.ChoiceField(label=_("Archive Custodian"), choices=())
+    deletion_eligible_date = forms.DateField(
+        label=_("Deletion Eligible Date"), required=False, widget=forms.DateInput(attrs={"type": "date"}),
+        help_text=_("Empty means no deletion is desired."))
+    monitor_inclusion = forms.BooleanField(
+        label=_("Include this project's data in the general monitor view"), required=False)
+
+    def __init__(self, *args, custodians, current_date=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._custodians = {str(user.pk): user for user in custodians}
+        self._current_date = current_date
+        self.fields["custodian"].choices = [(str(user.pk), user.username) for user in custodians]
+
+    def clean_custodian(self):
+        return self._custodians[self.cleaned_data["custodian"]]
+
+    def clean_deletion_eligible_date(self):
+        date = self.cleaned_data["deletion_eligible_date"]
+        if date is not None and date != self._current_date and date < timezone.localdate():
+            raise forms.ValidationError(_("The date must be today or later."))
+        return date
+
+
 class ProjectUnarchiveForm(forms.Form):
     reason_md = forms.CharField(
         label=_("Reason (Markdown)"), max_length=REASON_MAX_LENGTH, widget=forms.Textarea(attrs={"rows": 3}))

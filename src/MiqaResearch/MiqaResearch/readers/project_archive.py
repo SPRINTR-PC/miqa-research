@@ -26,6 +26,12 @@ async def get_open_archive(project: ResearchProject) -> ProjectArchive | None:
         .select_related("archived_by", "custodian").afirst())
 
 
+async def is_archive_custodian(user, project_id) -> bool:
+    """True when `user` is the Archive Custodian on the project's open archive row."""
+    return await ProjectArchive.objects.filter(
+        project_id=project_id, unarchived_at__isnull=True, custodian=user).aexists()
+
+
 async def get_archive_history(project: ResearchProject) -> list[ProjectArchive]:
     """Every archive cycle, newest first."""
     queryset = ProjectArchive.objects.filter(project=project).select_related(

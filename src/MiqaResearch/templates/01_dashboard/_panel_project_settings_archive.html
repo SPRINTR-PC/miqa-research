@@ -2,6 +2,7 @@
 {% get_current_language as LANGUAGE_CODE %}
 {% if archive_error %}<p class="etl-form-error" role="alert">{{ archive_error }}</p>{% endif %}
 {% if project.is_archived %}
+{% if custodian_deactivated %}<p class="etl-form-error" role="alert">{% translate "The Archive Custodian is deactivated. Assign a new Custodian." %}</p>{% endif %}
 <div id="archive-record" class="rounded-lg border bg-card text-card-foreground shadow-sm p-6 space-y-2">
   <p class="font-medium">{% translate "Archive record" %}</p>
   {% if open_archive %}
@@ -18,6 +19,24 @@
   </dl>
   {% endif %}
 </div>
+{% if archive_settings_form %}
+<div class="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
+  <p class="font-medium mb-2">{% translate "Edit retention settings" %}</p>
+  <form method="post" hx-post="{% url 'dashboard_tab_project_settings_archive_settings' project.id %}" hx-target="#project-settings-section-panel" hx-swap="innerHTML">
+    {% csrf_token %}
+    <label class="etl-field"><span>{{ archive_settings_form.custodian.label }}</span>{{ archive_settings_form.custodian }}
+      {% for error in archive_settings_form.custodian.errors %}<p class="etl-form-error">{{ error }}</p>{% endfor %}
+    </label>
+    <label class="etl-field"><span>{{ archive_settings_form.deletion_eligible_date.label }}</span>{{ archive_settings_form.deletion_eligible_date }}
+      <small>{{ archive_settings_form.deletion_eligible_date.help_text }}</small>
+      {% for error in archive_settings_form.deletion_eligible_date.errors %}<p class="etl-form-error">{{ error }}</p>{% endfor %}
+    </label>
+    <label class="etl-field">{{ archive_settings_form.monitor_inclusion }} <span>{{ archive_settings_form.monitor_inclusion.label }}</span></label>
+    <button class="btn" type="submit">{% translate "Save" %}</button>
+  </form>
+</div>
+{% endif %}
+{% if unarchive_form %}
 <div class="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
   <p class="font-medium mb-2">{% translate "Unarchive" %}</p>
   <p class="text-sm text-muted-foreground">{% translate "ETL pipeline bindings stay inactive until re-enabled by hand." %}</p>
@@ -30,6 +49,7 @@
     <button class="btn" type="submit">{% translate "Unarchive" %}</button>
   </form>
 </div>
+{% endif %}
 {% else %}
 <div class="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
   <p class="font-medium mb-2">{% translate "Archive this project" %}</p>

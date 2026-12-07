@@ -11,6 +11,7 @@ from MiqaResearch.data.models import (
     ResearchProject,
     ResearchProjectUserRoleMap,
 )
+from MiqaResearch.readers.project_archive import is_archive_custodian
 
 PROJECT_DOCUMENT_MANAGE_ROLES = (PROJECT_ROLE_PI, PROJECT_ROLE_ADMIN)
 
@@ -42,12 +43,6 @@ async def can_manage_project_documents(user, project: ResearchProject) -> bool:
     return bool((await _user_role_names(user, project.id)).intersection(PROJECT_DOCUMENT_MANAGE_ROLES))
 
 
-async def _is_archive_custodian(user, project_id) -> bool:
-    # TODO(#451): the Archive Custodian of an archived project always sees every Project Document. Return
-    # True here once `ProjectArchive` exists and `user` is the custodian of the project's open archive row.
-    return False
-
-
 async def can_view_project_document(user, document: ProjectDocument) -> bool:
     """Empty `visible_to_roles` means every project member. PI, Project Admin, staff, superusers and the
     Archive Custodian always see everything."""
@@ -56,7 +51,7 @@ async def can_view_project_document(user, document: ProjectDocument) -> bool:
     role_names = await _user_role_names(user, document.project_id)
     if role_names.intersection(PROJECT_DOCUMENT_MANAGE_ROLES):
         return True
-    if await _is_archive_custodian(user, document.project_id):
+    if await is_archive_custodian(user, document.project_id):
         return True
     if not role_names:
         return False

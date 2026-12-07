@@ -31,8 +31,16 @@ from .tabs import _htmx_tab_response
 DETAIL_PANEL = "01_dashboard/_panel_project_document_detail.html"
 
 
-async def _documents_section_response(request, project, user, **kwargs):
-    context = await _section_context(project, SECTION_DOCUMENTS, request=request)
+async def _get_manager_project_or_404(request, project_id):
+    """The Documents section is not part of the Custodian-only Settings tab (#455): a Custodian gets a 404."""
+    project, permissions = await get_user_settings_project_or_404(request, project_id)
+    if not permissions.is_manager:
+        raise Http404()
+    return project, permissions
+
+
+async def _documents_section_response(request, project, permissions, user, **kwargs):
+    context = await _section_context(project, SECTION_DOCUMENTS, permissions, request=request)
     context |= await documents_section_context(user, project, **kwargs)
     return _htmx_tab_response(
         request, _SECTIONS[SECTION_DOCUMENTS][2], project, TAB, extra_context=context,
@@ -41,7 +49,7 @@ async def _documents_section_response(request, project, user, **kwargs):
 
 @htmx_login_required
 async def project_document_detail(request, project_id, document_id):
-    project, _permissions = await get_user_settings_project_or_404(request, project_id)
+    project, permissions = await _get_manager_project_or_404(request, project_id)
     user = await request.auser()
     document = await get_visible_document_or_none(user, project, document_id)
     if document is None:
@@ -54,11 +62,11 @@ async def project_document_detail(request, project_id, document_id):
 @htmx_login_required
 async def project_document_create(request, project_id):
     """Creates a Document (when no existing one is chosen) and uploads its first/next Version."""
-    project, _permissions = await get_user_settings_project_or_404(request, project_id)
+    project, permissions = await _get_manager_project_or_404(request, project_id)
     user = await request.auser()
     form = await build_document_form(user, project, request.POST, request.FILES)
     if not form.is_valid():
-        return await _documents_section_response(request, project, user, document_form=form)
+        return await _documents_section_response(request, project, permissions, user, document_form=form)
 
     data = form.cleaned_data
     try:
@@ -79,14 +87,14 @@ async def project_document_create(request, project_id):
         return HttpResponseForbidden()
     except ProjectDocumentError as error:
         return await _documents_section_response(
-            request, project, user, document_form=form, documents_error=str(error))
-    return await _documents_section_response(request, project, user, selected_document=document)
+            request, project, permissions, user, document_form=form, documents_error=str(error))
+    return await _documents_section_response(request, project, permissions, user, selected_document=document)
 
 
 @require_POST
 @htmx_login_required
 async def project_document_deprecate(request, project_id, version_id):
-    project, _permissions = await get_user_settings_project_or_404(request, project_id)
+    project, permissions = await _get_manager_project_or_404(request, project_id)
     user = await request.auser()
     version = await aget_object_or_404(
         ProjectDocumentVersion.objects.select_related("document"), pk=version_id, document__project=project)
@@ -100,7 +108,7 @@ async def project_document_deprecate(request, project_id, version_id):
     except ProjectDocumentError as exc:
         error = str(exc)
     return await _documents_section_response(
-        request, project, user, selected_document=version.document, documents_error=error)
+        request, project, permissions, user, selected_document=version.document, documents_error=error)
 
 
 async def project_document_version_download(request, project_id, version_id):

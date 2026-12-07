@@ -7,7 +7,11 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from contract.constants.audit_log import EVENT_TYPE_PROJECT_ARCHIVED, EVENT_TYPE_PROJECT_UNARCHIVED
+from contract.constants.audit_log import (
+    EVENT_TYPE_ARCHIVE_SETTINGS_CHANGED,
+    EVENT_TYPE_PROJECT_ARCHIVED,
+    EVENT_TYPE_PROJECT_UNARCHIVED,
+)
 from MiqaResearch.data.models import AuditLog, ProjectArchive, ResearchProject
 from MiqaResearch.readers.project_archive import has_data_deletion_started
 
@@ -85,3 +89,43 @@ async def unarchive_project(*, project: ResearchProject, unarchived_by, reason_m
     if await has_data_deletion_started(project):
         raise UnarchiveBlocked()
     return await _unarchive(project=project, unarchived_by=unarchived_by, reason_md=reason_md, request=request)
+
+
+def _settings_snapshot(row, monitor_inclusion) -> dict:
+    return {
+        "custodian": row.custodian_id,
+        "deletion_eligible_date": row.deletion_eligible_date.isoformat() if row.deletion_eligible_date else None,
+        "monitor_inclusion": monitor_inclusion,
+    }
+
+
+@sync_to_async
+def _update_archive_settings(*, project, edited_by, custodian, deletion_eligible_date, monitor_inclusion, request):
+    with transaction.atomic():
+        row = ProjectArchive.objects.select_for_update().filter(project=project, unarchived_at__isnull=True).first()
+        if row is None:
+            raise ProjectNotArchived()
+        before = _settings_snapshot(row, project.monitor_inclusion)
+        row.custodian = custodian
+        row.deletion_eligible_date = deletion_eligible_date
+        row.save(update_fields=["custodian", "deletion_eligible_date"])
+        project.monitor_inclusion = monitor_inclusion
+        project.save(update_fields=["monitor_inclusion"])
+        after = _settings_snapshot(row, monitor_inclusion)
+        if before != after:
+            AuditLog.objects.record(
+                EVENT_TYPE_ARCHIVE_SETTINGS_CHANGED, user=edited_by, request=request, project=project,
+                metadata={"archive_id": str(row.pk), "before": before, "after": after})
+    return row
+
+
+async def update_archive_settings(
+        *, project: ResearchProject, edited_by, custodian, deletion_eligible_date: datetime.date | None,
+        monitor_inclusion: bool, request=None) -> ProjectArchive:
+    """Edit Custodian, Deletion Eligible Date and monitor flag of an archived project. Exempt from the archive freeze;
+    the caller has checked `can_edit_archive_settings`. Audits only an actual change (before/after in metadata)."""
+    if custodian is None:
+        raise CustodianRequired()
+    return await _update_archive_settings(
+        project=project, edited_by=edited_by, custodian=custodian, deletion_eligible_date=deletion_eligible_date,
+        monitor_inclusion=monitor_inclusion, request=request)
