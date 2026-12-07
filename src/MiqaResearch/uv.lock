@@ -3,8 +3,8 @@ revision = 5
 requires-python = ">=3.14"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
-    "python_full_version >= '3.15' and platform_python_implementation == 'PyPy'",
     "python_full_version < '3.15' and platform_python_implementation != 'PyPy'",
+    "python_full_version >= '3.15' and platform_python_implementation == 'PyPy'",
     "python_full_version < '3.15' and platform_python_implementation == 'PyPy'",
 ]
 
@@ -1764,39 +1764,39 @@ ocr = [
 
 [package.metadata]
 requires-dist = [
-    { name = "boto3", specifier = ">=1.42.0" },
-    { name = "celery", specifier = ">=5.6.3" },
+    { name = "boto3", specifier = ">=1.44.19" },
+    { name = "celery", specifier = ">=5.7.0" },
     { name = "django", specifier = "==6.1.*" },
-    { name = "django-allauth", extras = ["mfa", "socialaccount"], specifier = ">=65.19" },
+    { name = "django-allauth", extras = ["mfa", "socialaccount"], specifier = ">=65.23" },
     { name = "django-celery-beat", specifier = ">=2.9.0" },
     { name = "django-celery-results" },
     { name = "django-debug-toolbar" },
     { name = "django-environ", specifier = ">=0.14" },
     { name = "django-htmx", specifier = ">=1.29.0" },
-    { name = "django-kpforms", specifier = ">=0.1.28" },
+    { name = "django-kpforms", specifier = ">=1.0.0" },
     { name = "django-ninja" },
     { name = "django-oauth-toolkit" },
-    { name = "django-rosetta", specifier = ">=0.10.3" },
+    { name = "django-rosetta", specifier = ">=0.10.4" },
     { name = "django-storages", specifier = ">=1.14.6" },
     { name = "django-tasks-celery" },
-    { name = "django-unfold", specifier = ">=0.104.1" },
+    { name = "django-unfold", specifier = ">=0.111.0" },
     { name = "docker", specifier = ">=7.2.0" },
     { name = "flower" },
-    { name = "granian", specifier = ">=2.8.2" },
+    { name = "granian", specifier = ">=2.8.9" },
     { name = "httpx" },
-    { name = "httpx2", specifier = ">=2.7.0" },
+    { name = "httpx2", specifier = ">=2.18.0" },
     { name = "hvac" },
     { name = "jsonschema", specifier = ">=4.26.0" },
-    { name = "kubernetes", specifier = ">=31.0.0" },
-    { name = "numpy", specifier = ">=2.4.6" },
-    { name = "opentelemetry-exporter-otlp-proto-http", specifier = ">=1.30" },
-    { name = "opentelemetry-sdk", specifier = ">=1.30" },
-    { name = "pillow", specifier = ">=12.0.0" },
-    { name = "polars", specifier = ">=1.40.1" },
-    { name = "psycopg", extras = ["binary"], specifier = ">=3.3.3" },
+    { name = "kubernetes", specifier = ">=37.0.3" },
+    { name = "numpy", specifier = ">=2.5.5" },
+    { name = "opentelemetry-exporter-otlp-proto-http", specifier = ">=1.45.3" },
+    { name = "opentelemetry-sdk", specifier = ">=1.45.3" },
+    { name = "pillow", specifier = ">=13.0.0" },
+    { name = "polars", specifier = ">=2.2.0" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },
     { name = "pydicom" },
     { name = "requests" },
-    { name = "wsidicomizer", specifier = ">=0.30.0" },
+    { name = "wsidicomizer", specifier = ">=0.33.0" },
 ]
 
 [package.metadata.requires-dev]
@@ -1829,7 +1829,7 @@ docs = [
 ]
 etl-python = [
     { name = "numpy", specifier = ">=2.4.6" },
-    { name = "polars", specifier = ">=1.40.1" },
+    { name = "polars", specifier = ">=2.2.0" },
     { name = "pydicom" },
 ]
 etl-shim = [{ name = "pydantic" }]
