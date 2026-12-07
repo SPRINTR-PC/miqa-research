@@ -12,8 +12,8 @@ from . import log_retention, polling, raw_bucket_mover, runner, sandbox_sweep, s
 
 @task(queue_name=QUEUE_ETL_POLL)
 def fan_out_etl_polls() -> dict:
-    """Celery-beat-scheduled (every MIRES_ETL_POLL_INTERVAL_SECONDS): one poll per Binding."""
-    binding_ids = list(PipelineBinding.objects.values_list("id", flat=True))
+    """Celery-beat-scheduled (every MIRES_ETL_POLL_INTERVAL_SECONDS): one poll per active Binding."""
+    binding_ids = list(PipelineBinding.objects.filter(active=True).values_list("id", flat=True))
     for binding_id in binding_ids:
         poll_pipeline_binding.enqueue(str(binding_id))
     return {"bindings_polled": len(binding_ids)}

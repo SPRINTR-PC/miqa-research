@@ -9,6 +9,7 @@ direct Python interface, exercised with fixture JSONL; no sandbox or orchestrato
 from django.db import transaction
 from pydantic import BaseModel, ValidationError
 
+from MiqaResearch.actions.project_guard import require_project_writable_sync
 from MiqaResearch.data.models import EtlJob, ResearchProject
 
 from .exceptions import EtlJobProjectMismatch, EtlRowError
@@ -23,6 +24,7 @@ def load_jsonl(
     if etl_job.binding.project_id != project.id:
         raise EtlJobProjectMismatch(f"EtlJob {etl_job.id} belongs to a different project than {project}.")
 
+    require_project_writable_sync(project)  # ADR 0037: a Job running when the project was archived fails here
     registration = get_datatype(datatype_name)
     rows = _parse_rows(registration.schema, jsonl_text)
     with transaction.atomic():

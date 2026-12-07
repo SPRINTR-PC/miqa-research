@@ -67,6 +67,10 @@ class PipelineBinding(models.Model):
         blank=True, null=True,
         help_text="Overrides the platform default sandbox CPU limit for this Binding; "
                    "may only lower it, never raise it.")
+    active = models.BooleanField(
+        default=True, db_index=True,
+        help_text="Inactive Bindings are not polled. Archiving a project sets all its Bindings inactive; "
+                   "unarchiving does not re-enable them (ADR 0037).")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

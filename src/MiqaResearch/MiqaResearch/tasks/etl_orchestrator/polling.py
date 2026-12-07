@@ -20,12 +20,16 @@ from django.utils import timezone
 from contract.constants.etl import PIPELINE_BINDING_GROUPING_FOLDER
 from MiqaResearch.data.models import EtlJob, EtlJobInput, EtlPendingGroup, EtlProcessedFile
 
+from MiqaResearch.readers.project_archive import is_project_archived_sync
+
 from .s3 import EtlBucketSource
 
 
 def poll_binding(binding) -> EtlJob | None:
     """Poll `binding`'s source bucket once. Returns the EtlJob queued this poll, or None if
     nothing was queued (nothing new/quiescent yet, or the Binding already has an active Job)."""
+    if not binding.active or is_project_archived_sync(binding.project_id):
+        return None
     source = EtlBucketSource(binding.source_bucket, binding.source_prefix, binding.storage)
     new_files = _record_new_files(binding, source.list_objects())
 

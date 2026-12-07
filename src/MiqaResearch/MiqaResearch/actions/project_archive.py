@@ -12,6 +12,7 @@ from contract.constants.audit_log import (
     EVENT_TYPE_PROJECT_ARCHIVED,
     EVENT_TYPE_PROJECT_UNARCHIVED,
 )
+from MiqaResearch.actions.project_deactivators import run_project_deactivators
 from MiqaResearch.data.models import AuditLog, ProjectArchive, ResearchProject
 from MiqaResearch.readers.project_archive import has_data_deletion_started
 
@@ -45,6 +46,7 @@ def _archive(*, project, archived_by, reason_md, custodian, deletion_eligible_da
                 deletion_eligible_date=deletion_eligible_date)
             project.monitor_inclusion = monitor_inclusion
             project.save(update_fields=["monitor_inclusion"])
+            run_project_deactivators(project)
             AuditLog.objects.record(
                 EVENT_TYPE_PROJECT_ARCHIVED, user=archived_by, request=request, project=project,
                 metadata={

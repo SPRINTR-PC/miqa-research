@@ -695,6 +695,9 @@ Archiving is done by a Principal Investigator, Project Admin, Superuser or Staff
 User. It records an Archive Custodian, an optional Deletion Eligible Date and
 whether the project's data may appear in the general monitor view, and it
 deactivates the project's ETL Pipeline Bindings.
+Unarchiving does not re-enable them; Bindings are re-enabled by hand. Files
+keep arriving in the source buckets while the project is archived and pile up
+unprocessed (nothing blocks them); after re-enabling, the next poll queues them.
 
 ### Archive Custodian
 The user responsible for an Archived Project. Required; named when archiving,
