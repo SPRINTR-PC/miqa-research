@@ -3,6 +3,8 @@ from ninja.errors import HttpError
 from ninja.security import HttpBearer
 from oauth2_provider.models import AccessToken
 
+from MiqaResearch.readers.client_bindings import is_client_bound_to_archived_project
+
 
 class ClientCredentialsAuth(HttpBearer):
     def __init__(self, required_scopes: list[str]):
@@ -18,6 +20,9 @@ class ClientCredentialsAuth(HttpBearer):
             token_scopes = set(access_token.scope.split())
             if not self.required_scopes.issubset(token_scopes):
                 raise HttpError(status_code=403, message="Insufficient scope")
+
+            if await is_client_bound_to_archived_project(access_token.application):
+                return None
 
             request.application = access_token.application
             request.access_token = access_token

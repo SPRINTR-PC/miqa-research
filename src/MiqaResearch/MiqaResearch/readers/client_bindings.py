@@ -4,8 +4,10 @@ Only a superuser or the project's Admin ("Project Admin") issues, rotates and re
 their Site and grants `dicom:raw`; for anyone else the API clients tab doesn't exist (404). Like the
 rest of the dashboard, a superuser still reaches a project through membership.
 """
+from django.db import models
+
 from contract.constants.research_project_role import PROJECT_ROLE_ADMIN
-from MiqaResearch.data.models import ClientBinding
+from MiqaResearch.data.models import ClientBinding, ProjectArchive
 
 CLIENT_MANAGE_ROLES = (PROJECT_ROLE_ADMIN,)
 
@@ -26,3 +28,10 @@ async def get_project_client_bindings(project) -> list[ClientBinding]:
         binding async for binding in ClientBinding.objects.filter(research_project=project)
         .select_related("application", "clinic").order_by("created_at")
     ]
+
+
+async def is_client_bound_to_archived_project(application) -> bool:
+    """ADR 0037: derived at auth time from the open ProjectArchive row; unbound clients are never affected."""
+    open_archives = ProjectArchive.objects.filter(project_id=models.OuterRef("research_project_id"),
+                                                  unarchived_at__isnull=True)
+    return await ClientBinding.objects.filter(application=application).filter(models.Exists(open_archives)).aexists()
