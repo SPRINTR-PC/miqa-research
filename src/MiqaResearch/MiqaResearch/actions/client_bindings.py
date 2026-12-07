@@ -22,6 +22,7 @@ from contract.constants.audit_log import (
     EVENT_TYPE_DICOM_RAW_GRANTED,
     EVENT_TYPE_DICOM_RAW_REVOKED,
 )
+from MiqaResearch.actions.project_guard import require_project_writable
 from MiqaResearch.data.models import AuditLog, ClientBinding
 from MiqaResearch.data.models.research_project import ResearchProjectClinicMap
 
@@ -37,18 +38,22 @@ class IssuedSecret:
 
 
 async def issue_client(*, project, user, request, name, site=None, dicom_raw=False) -> IssuedSecret:
+    await require_project_writable(project)
     return await sync_to_async(_issue_client)(project, user, request, name, site, dicom_raw)
 
 
 async def update_client(*, binding, user, request, site, dicom_raw) -> ClientBinding:
+    await require_project_writable(binding.research_project_id)
     return await sync_to_async(_update_client)(binding, user, request, site, dicom_raw)
 
 
 async def rotate_client_secret(*, binding, user, request) -> IssuedSecret:
+    await require_project_writable(binding.research_project_id)
     return await sync_to_async(_rotate_client_secret)(binding, user, request)
 
 
 async def revoke_client(*, binding, user, request) -> None:
+    """Never frozen: access must be cuttable on an Archived Project too (ADR 0037)."""
     await sync_to_async(_revoke_client)(binding, user, request)
 
 

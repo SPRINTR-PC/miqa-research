@@ -13,7 +13,7 @@
     <div class="etl-job-actions">
       {% include '01_dashboard/_etl_job_status.html' %}
       {% if etl_permissions.can_manage and job.status == 'failed' %}
-        <button type="button" class="btn"
+        <button {% if project.is_archived %}disabled {% endif %}type="button" class="btn"
           hx-post="{% url 'dashboard_tab_etl_job_retry' project.id job.id %}" hx-target="#etl-section-panel" hx-swap="innerHTML"
           hx-indicator="#dashboard-tab-loading, #etl-section-panel">{% include 'components/icon.html' with icon_name='rotate-ccw' icon_classes='h-4 w-4' %}{% translate "Retry" %}</button>
       {% endif %}

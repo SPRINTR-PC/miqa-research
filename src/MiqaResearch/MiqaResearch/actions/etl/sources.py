@@ -18,6 +18,7 @@ from contract.constants.audit_log import (
     EVENT_TYPE_ETL_SOURCE_LOCATION_RENAMED,
     EVENT_TYPE_ETL_SOURCE_LOCATION_UPDATED,
 )
+from MiqaResearch.actions.project_guard import require_project_writable
 from MiqaResearch.data.models import EtlLocationGrant, EtlSourceLocation, PipelineBinding
 from MiqaResearch.data.models.etl_storage import default_storage_id
 from MiqaResearch.readers.etl_reader import location_grant_allows
@@ -28,6 +29,7 @@ from .exceptions import EtlLocationConflict, EtlLocationInUse, EtlLocationOutsid
 
 async def create_source_location(
         *, project, user, request, name, bucket, prefix, storage=None) -> EtlSourceLocation:
+    await require_project_writable(project)
     storage_id = storage.id if storage is not None else None
     location = await sync_to_async(_create_source_location_locked)(project, storage_id, name, bucket, prefix)
     await _record(EVENT_TYPE_ETL_SOURCE_LOCATION_CREATED, location, user=user, request=request, project=project)
@@ -35,6 +37,7 @@ async def create_source_location(
 
 
 async def rename_source_location(*, project, user, request, location, name) -> EtlSourceLocation:
+    await require_project_writable(project)
     await sync_to_async(_require_free_name)(project, name, excluding=location)
     location.name = name
     await location.asave(update_fields=["name"])
@@ -46,6 +49,7 @@ async def update_source_location(
         *, project, user, request, location, name, storage=None, bucket=None, prefix=None) -> EtlSourceLocation:
     """Edit a Source Location: its name always; its storage/bucket/prefix only while no Binding reads from it
     (a Binding keeps reading what it was set up on), and always inside one of the project's grants."""
+    await require_project_writable(project)
     moved = storage is not None and (storage.id, bucket, prefix) != (
         location.storage_id, location.bucket, location.prefix)
     if not moved:
@@ -58,6 +62,7 @@ async def update_source_location(
 
 
 async def delete_source_location(*, project, user, request, location) -> None:
+    await require_project_writable(project)
     if await location.bindings.aexists():
         raise EtlLocationInUse("A Binding reads from this Source Location, so it can't be deleted.")
     await _record(EVENT_TYPE_ETL_SOURCE_LOCATION_DELETED, location, user=user, request=request, project=project)
@@ -66,6 +71,7 @@ async def delete_source_location(*, project, user, request, location) -> None:
 
 async def create_location_grant(
         *, project, user, request, bucket, prefix, storage=None, name="") -> EtlLocationGrant:
+    await require_project_writable(project)
     storage_id = storage.id if storage is not None else await sync_to_async(default_storage_id)()
     if await EtlLocationGrant.objects.filter(
             project=project, storage_id=storage_id, bucket=bucket, prefix=prefix).aexists():
@@ -79,6 +85,7 @@ async def create_location_grant(
 async def update_location_grant(*, project, user, request, grant, name) -> EtlLocationGrant:
     """Edit a grant. Only its name can change: its storage, bucket and prefix are what Source Locations and Bindings
     were checked against, so a different location is a delete and re-add."""
+    await require_project_writable(project)
     grant.name = name
     await grant.asave(update_fields=["name"])
     await _record(EVENT_TYPE_ETL_LOCATION_GRANT_UPDATED, grant, user=user, request=request, project=project)
@@ -86,6 +93,7 @@ async def update_location_grant(*, project, user, request, grant, name) -> EtlLo
 
 
 async def delete_location_grant(*, project, user, request, grant) -> None:
+    await require_project_writable(project)
     grant_id = grant.id
     await sync_to_async(_delete_location_grant_locked)(project, grant)
     grant.id = grant_id  # Model.delete() clears the pk; the audit entry still names it

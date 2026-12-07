@@ -36,6 +36,7 @@ from MiqaResearch.actions.etl.sources import (
     update_source_location,
 )
 from MiqaResearch.actions.etl.storages import browse_storage
+from MiqaResearch.actions.project_guard import ProjectArchived
 from MiqaResearch.data.models import EtlLocationGrant, EtlScript, EtlSourceLocation, EtlStorage, PipelineBinding
 from MiqaResearch.etl_datatypes import DatatypeNotRegistered
 from MiqaResearch.etl_datatypes.describe import describe_datatype
@@ -96,12 +97,13 @@ async def _rerender_section(
 
 async def _attempt(action) -> str | None:
     """Awaits an Action coroutine, returning its message on an `EtlActionError` (e.g. the target
-    Script is archived or not this project's own) so a caller can surface it, or None on success.
+    Script is archived or not this project's own) or `ProjectArchived` (the project is frozen, ADR 0037)
+    so a caller can surface it, or None on success.
     """
     try:
         await action
         return None
-    except EtlActionError as error:
+    except (EtlActionError, ProjectArchived) as error:
         return str(error)
 
 
@@ -177,13 +179,14 @@ async def etl_scripts_create(request, project_id):
     if not form.is_valid():
         return await _script_modal(request, research_project, permissions, create_form=form, invalid=True)
 
-    await create_custom_script(
+    error = await _attempt(create_custom_script(
         project=research_project, user=user, request=request,
         name=form.cleaned_data['name'], description=form.cleaned_data['description'],
         datatype_name=form.cleaned_data['datatype'], source=form.cleaned_data['source'],
         config_schema=form.cleaned_data['config_schema'],
-    )
-    return await _rerender_section(request, research_project, permissions, ETL_SECTION_SCRIPTS, close_modal=True)
+    ))
+    return await _rerender_section(
+        request, research_project, permissions, ETL_SECTION_SCRIPTS, manage_error=error, close_modal=True)
 
 
 @htmx_login_required
@@ -293,7 +296,7 @@ async def etl_bindings_create(request, project_id):
                 cpu_millicores_override=form.cleaned_data['cpu_millicores_override'],
             )
             form = EtlBindingCreateForm(**form_kwargs)
-        except EtlActionError as error:
+        except (EtlActionError, ProjectArchived) as error:
             form.add_error(None, str(error))
 
     section_context = await etl_section_context(research_project, permissions, ETL_SECTION_BINDINGS)
@@ -384,11 +387,13 @@ async def etl_defaults_update(request, project_id):
     user = await request.auser()
     form = EtlProjectSettingsForm(request.POST)
     if form.is_valid():
-        await update_etl_project_settings(
+        error = await _attempt(update_etl_project_settings(
             project=research_project, user=user, request=request,
             log_retention_days=form.cleaned_data['log_retention_days'],
             max_script_source_bytes=form.cleaned_data['max_script_source_bytes'],
-        )
+        ))
+        if error:
+            form.add_error(None, error)
 
     section_context = await etl_section_context(research_project, permissions, ETL_SECTION_DEFAULTS)
     if not form.is_valid():
@@ -417,7 +422,7 @@ async def etl_job_retry(request, project_id, job_id):
     user = await request.auser()
     try:
         retry_job = await retry_failed_job(project=research_project, user=user, request=request, job=job)
-    except EtlActionError as error:
+    except (EtlActionError, ProjectArchived) as error:
         return await _render_job_detail(request, research_project, permissions, job.id, manage_error=str(error))
 
     return await _render_job_detail(request, research_project, permissions, retry_job.id)
@@ -548,10 +553,11 @@ async def etl_location_grant_edit(request, project_id, grant_id):
     form = EtlLocationGrantEditForm(request.POST)
     if not form.is_valid():
         return await _sources_modal(request, research_project, template, form=form, grant=grant)
-    await update_location_grant(
+    error = await _attempt(update_location_grant(
         project=research_project, user=await request.auser(), request=request, grant=grant,
-        name=form.cleaned_data['name'].strip())
-    return await _rerender_section(request, research_project, permissions, ETL_SECTION_SOURCES, close_modal=True)
+        name=form.cleaned_data['name'].strip()))
+    return await _rerender_section(
+        request, research_project, permissions, ETL_SECTION_SOURCES, manage_error=error, close_modal=True)
 
 
 @htmx_login_required

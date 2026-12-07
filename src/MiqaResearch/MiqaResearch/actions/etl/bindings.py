@@ -18,6 +18,7 @@ from contract.constants.etl import (
     PIPELINE_BINDING_GROUPING_FILE,
     default_raw_retention,
 )
+from MiqaResearch.actions.project_guard import require_project_writable
 from MiqaResearch.data.models import EtlScriptVersion, PipelineBinding
 from MiqaResearch.etl_config_schema import ConfigSchema
 
@@ -36,6 +37,7 @@ async def create_pipeline_binding(
         quiescence_seconds=None, config=None,
         timeout_seconds_override=None, memory_mb_override=None, cpu_millicores_override=None) -> PipelineBinding:
     # The Binding copies its Source Location's bucket/prefix (#268); those never change afterwards.
+    await require_project_writable(project)
     if source_location.project_id != project.id:
         raise EtlSourceLocationNotInProject("That Source Location belongs to another project.")
     source_bucket, source_prefix = source_location.bucket, source_location.prefix
@@ -68,6 +70,7 @@ async def update_pipeline_binding(
         *, project, user, request, binding, script_version_id, raw_bucket, raw_prefix,
         grouping_mode, raw_retention, quiescence_seconds=None, config=None,
         timeout_seconds_override=None, memory_mb_override=None, cpu_millicores_override=None) -> PipelineBinding:
+    await require_project_writable(project)
     script_version = await _usable_script_version(project, script_version_id)
     _require_config_fits(script_version, config or {})
 

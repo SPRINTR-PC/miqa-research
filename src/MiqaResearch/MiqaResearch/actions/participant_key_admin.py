@@ -26,6 +26,7 @@ from contract.constants.participant_key import LINK_VIA_ADMIN, MAX_REASON_LENGTH
 from helpers.db_fields import get_deterministic_hash
 from helpers.person_source_value import format_person_source_value
 from MiqaResearch.actions.participant_demographics import DemographicsOutcome, fill_and_compare_demographics
+from MiqaResearch.actions.project_guard import require_project_writable_sync
 from MiqaResearch.actions.viewer_exceptions import NotAllowed, NotFound, ViewerActionError
 from MiqaResearch.data.models import AuditLog, ParticipantKey, ResearchProject, StudyParticipant
 from MiqaResearch.readers.participant_keys import is_project_admin, key_table_source, key_with_role, project_with_role
@@ -85,6 +86,7 @@ def link_key(
     key = _visible_key(user, key_id)
     if not can_open_unlinked(user, key.project):
         raise NotAllowed("only a project Admin or Data Manager may link Participant Keys")
+    require_project_writable_sync(key.project)
     participant = _resolve_participant(
         user, key, participant_id, person_source_value, reveal_reason, request, purpose="link")
     with transaction.atomic():
@@ -113,6 +115,7 @@ def repoint_key(
     """Move a linked key to another participant (Admin only, reason required); its Studies follow."""
     key = _visible_key(user, key_id)
     _require_admin_with_reason(user, key, reason)
+    require_project_writable_sync(key.project)
     participant = _resolve_participant(
         user, key, participant_id, person_source_value, reveal_reason, request, purpose="repoint")
     with transaction.atomic():
@@ -133,6 +136,7 @@ def unlink_key(*, user, key_id, reason, request=None) -> ParticipantKey:
     """Return a linked key (and its Studies) to the admin-only unlinked state (Admin only, reason required)."""
     key = _visible_key(user, key_id)
     _require_admin_with_reason(user, key, reason)
+    require_project_writable_sync(key.project)
     with transaction.atomic():
         key = _locked_key(key_id)
         if key.study_participant_id is None:
