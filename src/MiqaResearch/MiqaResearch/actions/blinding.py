@@ -3,6 +3,7 @@ from django.db import transaction
 
 from contract.constants.audit_log import EVENT_TYPE_BLINDED_ANNOTATION_CHANGED, EVENT_TYPE_BLINDING_REVEAL
 from contract.constants.research_project_role import PROJECT_ROLE_ADMIN, PROJECT_ROLE_PI
+from MiqaResearch.actions.project_guard import require_project_writable_sync
 from MiqaResearch.actions.viewer_exceptions import NotAllowed, NotFound, ViewerActionError
 from MiqaResearch.data.models import AuditLog, ResearchProject, ResearchProjectUserRoleMap
 from MiqaResearch.readers.blinding import (
@@ -37,6 +38,7 @@ def set_blinded_annotation(*, user, project_id, blinded: bool, request=None) -> 
                 raise NotFound()
             if not roles.intersection(FLAG_ROLES):
                 raise NotAllowed("only a PI or a Project Admin may change Blinded Annotation")
+        require_project_writable_sync(project)
         if project.blinded_annotation == blinded:
             return project
         project.blinded_annotation = blinded

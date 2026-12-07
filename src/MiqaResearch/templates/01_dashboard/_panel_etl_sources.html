@@ -3,7 +3,7 @@
 {% if manage_error %}<p class="etl-form-error">{{ manage_error }}</p>{% endif %}
 
 {% if etl_permissions.can_manage_source_locations %}
-<button type="button" class="btn" style="display:inline-flex;width:fit-content;"
+<button {% if project.is_archived %}disabled {% endif %}type="button" class="btn" style="display:inline-flex;width:fit-content;"
   hx-get="{% url 'dashboard_tab_etl_source_locations_create' project.id %}" hx-target="#app-modal-content" hx-swap="innerHTML">{% include 'components/icon.html' with icon_name='plus' icon_classes='h-4 w-4' %}{% translate "New source location" %}</button>
 {% endif %}
 
@@ -19,12 +19,12 @@
           </div>
           {% if etl_permissions.can_manage_source_locations %}
           <div class="etl-manage-actions">
-            <button type="button" class="btn" hx-get="{% url 'dashboard_tab_etl_source_location_edit' project.id location.id %}" hx-target="#app-modal-content" hx-swap="innerHTML">{% translate "Edit" %}</button>
+            <button {% if project.is_archived %}disabled {% endif %}type="button" class="btn" hx-get="{% url 'dashboard_tab_etl_source_location_edit' project.id location.id %}" hx-target="#app-modal-content" hx-swap="innerHTML">{% translate "Edit" %}</button>
             {% if not location.binding_count %}
             <form method="post" hx-post="{% url 'dashboard_tab_etl_source_location_delete' project.id location.id %}" hx-target="#etl-section-panel" hx-swap="innerHTML"
               hx-confirm="{% translate 'Delete this source location?' %}">
               {% csrf_token %}
-              <button class="btn btn-danger" type="submit">{% translate "Delete" %}</button>
+              <button {% if project.is_archived %}disabled {% endif %}class="btn btn-danger" type="submit">{% translate "Delete" %}</button>
             </form>
             {% endif %}
           </div>
@@ -43,7 +43,7 @@
 <p class="font-medium">{% translate "Location grants" %}</p>
 <p class="text-sm text-muted-foreground">{% translate "The buckets and prefixes this project may read from and write raw copies to. An empty prefix grants the whole bucket." %}</p>
 {% if etl_permissions.can_manage_location_grants %}
-<button type="button" class="btn" style="display:inline-flex;width:fit-content;"
+<button {% if project.is_archived %}disabled {% endif %}type="button" class="btn" style="display:inline-flex;width:fit-content;"
   hx-get="{% url 'dashboard_tab_etl_location_grants_create' project.id %}" hx-target="#app-modal-content" hx-swap="innerHTML">{% include 'components/icon.html' with icon_name='plus' icon_classes='h-4 w-4' %}{% translate "New location grant" %}</button>
 {% endif %}
 <div class="rounded-lg border bg-card text-card-foreground shadow-sm">
@@ -54,11 +54,11 @@
           <div><p class="font-medium">{% if grant.name %}{{ grant.name }}{% else %}{{ grant.bucket }}/{{ grant.prefix }}{% endif %}</p><p class="text-sm text-muted-foreground">{% if grant.name %}{{ grant.bucket }}/{{ grant.prefix }} · {% endif %}{{ grant.storage.name }}</p></div>
           {% if etl_permissions.can_manage_location_grants %}
           <div class="etl-manage-actions">
-            <button type="button" class="btn" hx-get="{% url 'dashboard_tab_etl_location_grant_edit' project.id grant.id %}" hx-target="#app-modal-content" hx-swap="innerHTML">{% translate "Edit" %}</button>
+            <button {% if project.is_archived %}disabled {% endif %}type="button" class="btn" hx-get="{% url 'dashboard_tab_etl_location_grant_edit' project.id grant.id %}" hx-target="#app-modal-content" hx-swap="innerHTML">{% translate "Edit" %}</button>
             <form method="post" hx-post="{% url 'dashboard_tab_etl_location_grant_delete' project.id grant.id %}" hx-target="#etl-section-panel" hx-swap="innerHTML"
               hx-confirm="{% translate 'Delete this location grant?' %}">
               {% csrf_token %}
-              <button class="btn btn-danger" type="submit">{% translate "Delete" %}</button>
+              <button {% if project.is_archived %}disabled {% endif %}class="btn btn-danger" type="submit">{% translate "Delete" %}</button>
             </form>
           </div>
           {% endif %}

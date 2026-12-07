@@ -11,6 +11,15 @@ async def is_project_archived(project: ResearchProject) -> bool:
     return await ProjectArchive.objects.filter(project=project, unarchived_at__isnull=True).aexists()
 
 
+def is_project_archived_sync(project: ResearchProject) -> bool:
+    return ProjectArchive.objects.filter(project=project, unarchived_at__isnull=True).exists()
+
+
+async def is_project_writable(project: ResearchProject) -> bool:
+    """False while the project is archived (ADR 0037)."""
+    return not await is_project_archived(project)
+
+
 async def get_open_archive(project: ResearchProject) -> ProjectArchive | None:
     return await (
         ProjectArchive.objects.filter(project=project, unarchived_at__isnull=True)

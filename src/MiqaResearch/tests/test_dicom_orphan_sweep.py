@@ -21,6 +21,7 @@ from MiqaResearch.data.models import (
     DicomSeries,
     DicomStudy,
     ParticipantKey,
+    ProjectArchive,
     ResearchProject,
     StudyParticipant,
 )
@@ -135,6 +136,22 @@ def test_blob_with_a_row_is_not_an_orphan(blobs, db):
     _row_for(name)
 
     assert _run(now=NOW).reportable == 0
+
+
+def test_sweep_never_deletes_the_blobs_of_an_archived_project(blobs, db, django_user_model):
+    """Archived Project freeze (#452, ADR 0037): its files have rows, so the sweep never sees them as orphans."""
+    kept = blobs.put(30 * H)
+    row = _row_for(kept)
+    user = django_user_model.objects.create_user(username="custodian", password="x")
+    ProjectArchive.objects.create(
+        project=row.series.study.participant_key.project, archived_by=user, reason_md="r", custodian=user)
+    orphan = blobs.put(30 * H)
+    _run(now=NOW - 2 * H)
+
+    _run(now=NOW, force=True)
+
+    assert blobs.names() == {kept}
+    assert orphan not in blobs.names()
 
 
 def test_second_run_deletes_only_blobs_past_grace_that_were_reportable_at_the_previous_run(blobs, db):

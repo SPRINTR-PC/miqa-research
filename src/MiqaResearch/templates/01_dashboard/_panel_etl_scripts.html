@@ -4,7 +4,7 @@
 {% if manage_error %}<p class="etl-form-error">{{ manage_error }}</p>{% endif %}
 
 {% if etl_permissions.can_manage %}
-<button type="button" class="btn" style="display:inline-flex;width:fit-content;"
+<button {% if project.is_archived %}disabled {% endif %}type="button" class="btn" style="display:inline-flex;width:fit-content;"
   hx-get="{% url 'dashboard_tab_etl_scripts_create' project.id %}" hx-target="#app-modal-content" hx-swap="innerHTML">{% include 'components/icon.html' with icon_name='plus' icon_classes='h-4 w-4' %}{% translate "New script" %}</button>
 {% endif %}
 
@@ -38,7 +38,7 @@
             {% if etl_permissions.can_manage %}
             <form method="post" hx-post="{% url 'dashboard_tab_etl_script_customize' project.id script.id %}" hx-target="#etl-section-panel" hx-swap="innerHTML">
               {% csrf_token %}
-              <button class="btn" type="submit" title="{% translate 'Copy this script into a custom script your project can edit' %}">{% include 'components/icon.html' with icon_name='pencil' icon_classes='h-4 w-4' %}{% translate "Customize" %}</button>
+              <button {% if project.is_archived %}disabled {% endif %}class="btn" type="submit" title="{% translate 'Copy this script into a custom script your project can edit' %}">{% include 'components/icon.html' with icon_name='pencil' icon_classes='h-4 w-4' %}{% translate "Customize" %}</button>
             </form>
             {% endif %}
           </div>

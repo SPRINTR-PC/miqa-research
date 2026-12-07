@@ -42,7 +42,7 @@
       </div>
     </details>
     {% for error in binding_create_form.non_field_errors %}<p class="etl-form-error">{{ error }}</p>{% endfor %}
-    <button class="btn" type="submit">{% include 'components/icon.html' with icon_name='plus' icon_classes='h-4 w-4' %}{% translate "Create binding" %}</button>
+    <button {% if project.is_archived %}disabled {% endif %}class="btn" type="submit">{% include 'components/icon.html' with icon_name='plus' icon_classes='h-4 w-4' %}{% translate "Create binding" %}</button>
     <p class="text-sm text-muted-foreground">{% translate "Runs sandboxed: no network, read-only input, resource limits." %}</p>
   </form>
 </div>
