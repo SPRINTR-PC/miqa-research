@@ -69,3 +69,25 @@ async def list_visible_project_documents(user, project: ResearchProject) -> list
         document async for document in ProjectDocument.objects.filter(project=project)
         if await can_view_project_document(user, document)
     ]
+
+
+async def get_document_overview(user, project: ResearchProject, on_date: date) -> list[dict]:
+    """One row per Document the user may see: the Document, the Version in force on `on_date` (or None) and the
+    names of the roles it is restricted to (empty = all project members)."""
+    return [
+        {
+            "document": document,
+            "in_force": await get_version_in_force(document, on_date),
+            "visible_to": [name async for name in document.visible_to_roles.values_list("name", flat=True)],
+        }
+        for document in await list_visible_project_documents(user, project)
+    ]
+
+
+async def get_document_versions(document: ProjectDocument, on_date: date) -> list[dict]:
+    """All Versions of one Document, newest valid-from first, each flagged `in_force`."""
+    in_force = await get_version_in_force(document, on_date)
+    return [
+        {"version": version, "in_force": in_force is not None and version.pk == in_force.pk}
+        async for version in document.versions.select_related("uploaded_by", "deprecated_by")
+    ]

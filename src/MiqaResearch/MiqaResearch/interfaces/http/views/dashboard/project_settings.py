@@ -10,6 +10,7 @@ from MiqaResearch.readers.project_settings import get_project_pis
 
 from .htmx_auth import htmx_login_required
 from .project import get_user_settings_project_or_404
+from .project_document_context import documents_section_context, get_visible_document_or_none
 from .tabs import _htmx_tab_response, _is_partial_request
 
 TAB = "project-settings"
@@ -25,7 +26,7 @@ SECTION_GOALS = "goals"
 _SECTIONS = {
     SECTION_GENERAL: (_("General"), "pencil", "01_dashboard/_panel_project_settings_general.html"),
     SECTION_ARCHIVE: (_("Archive"), "folder-kanban", "01_dashboard/_panel_project_settings_stub.html"),
-    SECTION_DOCUMENTS: (_("Documents"), "scroll-text", "01_dashboard/_panel_project_settings_stub.html"),
+    SECTION_DOCUMENTS: (_("Documents"), "scroll-text", "01_dashboard/_panel_project_settings_documents.html"),
     SECTION_CONSENT: (_("Consent linking"), "shield-check", "01_dashboard/_panel_project_settings_stub.html"),
     SECTION_USERS: (_("Users & Roles"), "users", "01_dashboard/_panel_project_settings_users.html"),
     SECTION_GOALS: (_("Goals"), "target", "01_dashboard/_panel_project_settings_goals.html"),
@@ -37,7 +38,7 @@ def _section(request) -> str:
     return section if section in _SECTIONS else SECTION_GENERAL
 
 
-async def _section_context(project, section, *, general_form=None, general_saved=False) -> dict:
+async def _section_context(project, section, *, request=None, general_form=None, general_saved=False) -> dict:
     label, _icon, panel = _SECTIONS[section]
     context = {
         "settings_section": section,
@@ -50,13 +51,19 @@ async def _section_context(project, section, *, general_form=None, general_saved
         context["general_form"] = general_form or ProjectGeneralForm(
             initial={"name": project.name, "description": project.description})
         context["general_saved"] = general_saved
+    if section == SECTION_DOCUMENTS:
+        user = await request.auser()
+        selected = None
+        if request.GET.get("document"):
+            selected = await get_visible_document_or_none(user, project, request.GET["document"])
+        context |= await documents_section_context(user, project, selected_document=selected)
     return context
 
 
 @htmx_login_required
 async def project_settings(request, project_id):
     project, _permissions = await get_user_settings_project_or_404(request, project_id)
-    context = await _section_context(project, _section(request))
+    context = await _section_context(project, _section(request), request=request)
 
     if _is_partial_request(request):
         return _htmx_tab_response(
@@ -71,7 +78,7 @@ async def project_settings_content(request, project_id):
 
     if _is_partial_request(request):
         section = _section(request)
-        context = await _section_context(project, section)
+        context = await _section_context(project, section, request=request)
         return _htmx_tab_response(
             request, _SECTIONS[section][2], project, TAB, extra_context=context,
             with_sidebar=True, sidebar_template=SIDEBAR)

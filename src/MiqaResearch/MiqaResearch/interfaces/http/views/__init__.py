@@ -73,6 +73,10 @@ from .dashboard.etl import (
 )
 from .dashboard.index import index as dashboard_index
 from .dashboard.project import project as dashboard_project
+from .dashboard.project_documents import project_document_create as dashboard_tab_project_document_create
+from .dashboard.project_documents import project_document_deprecate as dashboard_tab_project_document_deprecate
+from .dashboard.project_documents import project_document_detail as dashboard_tab_project_document_detail
+from .dashboard.project_documents import project_document_version_download
 from .dashboard.project_settings import project_settings as dashboard_tab_project_settings
 from .dashboard.project_settings import project_settings_content as dashboard_tab_project_settings_content
 from .dashboard.project_settings import (
