@@ -92,6 +92,13 @@ env = environ.Env(
     MIRES_ETL_SCRIPT_S3_BUCKET=(str, None),
     MIRES_ETL_SCRIPT_MAX_SOURCE_BYTES=(int, 256 * 1024),
     MIRES_ETL_SCRIPT_IMAGE_KEYS=(str, '{".py": "python-etl-v1", ".r": "r-etl-v1"}'),
+    MIRES_PROJECT_DOCUMENT_S3_ENDPOINT_URL=(str, None),
+    MIRES_PROJECT_DOCUMENT_S3_REGION_NAME=(str, "us-east-1"),
+    MIRES_PROJECT_DOCUMENT_S3_ACCESS_KEY_ID=(str, None),
+    MIRES_PROJECT_DOCUMENT_S3_SECRET_ACCESS_KEY=(str, None),
+    MIRES_PROJECT_DOCUMENT_STORAGE_BACKEND=(str, "local"),
+    MIRES_PROJECT_DOCUMENT_S3_BUCKET=(str, None),
+    MIRES_PROJECT_DOCUMENT_MAX_BYTES=(int, 50 * 1024 * 1024),
     MIRES_ETL_SYNC_NATIVE_SCRIPTS_ON_MIGRATE=(bool, True),
     MIRES_ETL_STORAGES=(str, "[]"),
     MIRES_SANDBOX_BACKEND=(str, "compose"),
@@ -206,6 +213,17 @@ ETL_SCRIPT_S3_ENDPOINT_URL: str | None = env("MIRES_ETL_SCRIPT_S3_ENDPOINT_URL")
 ETL_SCRIPT_S3_REGION_NAME: str = env("MIRES_ETL_SCRIPT_S3_REGION_NAME")
 ETL_SCRIPT_S3_ACCESS_KEY_ID: str | None = env("MIRES_ETL_SCRIPT_S3_ACCESS_KEY_ID")
 ETL_SCRIPT_S3_SECRET_ACCESS_KEY: str | None = env("MIRES_ETL_SCRIPT_S3_SECRET_ACCESS_KEY")
+
+# Project Documents (#457): same local/s3 toggle as ETL_SCRIPT_STORAGE_BACKEND, with its own bucket and
+# credentials. Read by data.models.project_document_storage's ProjectDocumentStorage on every operation.
+PROJECT_DOCUMENT_STORAGE_BACKEND: str = env("MIRES_PROJECT_DOCUMENT_STORAGE_BACKEND")
+PROJECT_DOCUMENT_S3_BUCKET: str | None = env("MIRES_PROJECT_DOCUMENT_S3_BUCKET")
+PROJECT_DOCUMENT_S3_ENDPOINT_URL: str | None = env("MIRES_PROJECT_DOCUMENT_S3_ENDPOINT_URL")
+PROJECT_DOCUMENT_S3_REGION_NAME: str = env("MIRES_PROJECT_DOCUMENT_S3_REGION_NAME")
+PROJECT_DOCUMENT_S3_ACCESS_KEY_ID: str | None = env("MIRES_PROJECT_DOCUMENT_S3_ACCESS_KEY_ID")
+PROJECT_DOCUMENT_S3_SECRET_ACCESS_KEY: str | None = env("MIRES_PROJECT_DOCUMENT_S3_SECRET_ACCESS_KEY")
+# Max size in bytes of one Document Version file (default 50 MB).
+PROJECT_DOCUMENT_MAX_BYTES: int = env("MIRES_PROJECT_DOCUMENT_MAX_BYTES")
 
 # ETL scripts (#144): global default for the max EtlScriptVersion.source size,
 # in bytes. EtlProjectSettings.max_script_source_bytes overrides this per
