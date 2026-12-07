@@ -6,6 +6,7 @@ token endpoint (`/o/token/`) for which scopes a client may obtain.
 from datetime import UTC, datetime
 
 import pytest
+from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from oauth2_provider.models import Application
@@ -18,6 +19,7 @@ from MiqaResearch.data.models import (
     DicomFile,
     ParticipantConsent,
     ParticipantConsentType,
+    ProjectArchive,
     ResearchProject,
 )
 from tests.client_binding_helpers import bound_client
@@ -132,6 +134,31 @@ def test_binding_is_checked_on_every_request(world, client):
     ClientBinding.objects.all().delete()
 
     assert client.get(_frames_url(world["file"]), **headers).status_code == 404
+
+
+def test_bound_client_is_rejected_while_the_project_is_archived_and_works_again_after_unarchive(world, client):
+    headers = bound_client(world["project"])
+    url = _frames_url(world["file"])
+    assert client.get(url, **headers).status_code == 200
+    user = get_user_model().objects.create_user(username="archiver", password="pw")
+    archive = ProjectArchive.objects.create(
+        project=world["project"], archived_by=user, custodian=user, reason_md="done")
+
+    assert client.get(url, **headers).status_code in (401, 403)
+    assert client.get(_metadata_url(world["file"]), **headers).status_code in (401, 403)
+
+    archive.unarchived_at = datetime.now(UTC)
+    archive.save()
+    assert client.get(url, **headers).status_code == 200
+
+
+def test_client_bound_to_another_project_is_unaffected_by_an_archive(world, client):
+    other = ResearchProject.objects.create(name="Other", description="x")
+    headers = bound_client(world["project"])
+    user = get_user_model().objects.create_user(username="archiver", password="pw")
+    ProjectArchive.objects.create(project=other, archived_by=user, custodian=user, reason_md="done")
+
+    assert client.get(_frames_url(world["file"]), **headers).status_code == 200
 
 
 def test_frames_load_the_file_and_check_the_binding_in_one_query(world, client):

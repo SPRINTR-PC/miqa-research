@@ -7,6 +7,7 @@ from django.utils import timezone
 from ninja.errors import HttpError
 from oauth2_provider.models import AccessToken, Application
 
+from MiqaResearch.data.models import ClientBinding, ProjectArchive, ResearchProject
 from MiqaResearch.interfaces.http.api.auth_types import ClientCredentialsAuth
 
 User = get_user_model()
@@ -89,3 +90,29 @@ async def test_authenticate_insufficient_scope(factory, application, access_toke
     assert exc_info.value.message == "Insufficient scope"
 
 
+
+
+@pytest.mark.asyncio
+@pytest.mark.django_db(transaction=True)
+async def test_unbound_client_is_accepted_while_a_project_is_archived(
+        factory, auth: ClientCredentialsAuth, user, application, access_token):
+    project = await ResearchProject.objects.acreate(name="Archived", description="x")
+    await ProjectArchive.objects.acreate(project=project, archived_by=user, custodian=user, reason_md="done")
+
+    assert await auth.authenticate(factory.get("/"), access_token.token) == application
+
+
+@pytest.mark.asyncio
+@pytest.mark.django_db(transaction=True)
+async def test_bound_client_is_rejected_only_while_its_project_is_archived(
+        factory, auth: ClientCredentialsAuth, user, application, access_token):
+    project = await ResearchProject.objects.acreate(name="Bound", description="x")
+    await ClientBinding.objects.acreate(application=application, research_project=project)
+    assert await auth.authenticate(factory.get("/"), access_token.token) == application
+    archive = await ProjectArchive.objects.acreate(project=project, archived_by=user, custodian=user, reason_md="d")
+
+    assert await auth.authenticate(factory.get("/"), access_token.token) is None
+
+    archive.unarchived_at = timezone.now()
+    await archive.asave()
+    assert await auth.authenticate(factory.get("/"), access_token.token) == application
