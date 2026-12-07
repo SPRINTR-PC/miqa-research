@@ -25,6 +25,7 @@ from MiqaResearch.data.models import (
     AuditLog,
     ClientBinding,
     Clinic,
+    ProjectArchive,
     ResearchProject,
     ResearchProjectRole,
     ResearchProjectUserRoleMap,
@@ -265,6 +266,18 @@ def test_revoking_removes_the_client_and_its_tokens(project):
     (revoked,) = _events(EVENT_TYPE_API_CLIENT_REVOKED)
     assert revoked.metadata["client_id"] == client_id
     assert len(_events(EVENT_TYPE_DICOM_RAW_REVOKED)) == 1
+
+
+@pytest.mark.django_db
+def test_revoking_works_while_the_project_is_archived(project):
+    admin = _admin(project)
+    binding = _bound(project)
+    ProjectArchive.objects.create(project=project, archived_by=admin.user, custodian=admin.user, reason_md="done")
+
+    response = admin.post(_url("dashboard_tab_api_client_revoke", project, binding.id), **HTMX)
+
+    assert response.status_code == 200
+    assert not ClientBinding.objects.exists()
 
 
 @pytest.mark.django_db

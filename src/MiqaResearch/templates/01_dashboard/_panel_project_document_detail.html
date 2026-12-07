@@ -1,0 +1,45 @@
+{% load markdown_safe %}
+{% get_current_language as LANGUAGE_CODE %}
+{% if selected_document %}
+<div class="rounded-lg border bg-card text-card-foreground shadow-sm p-6 space-y-4">
+  <div>
+    <p class="font-medium">{{ selected_document.label }}</p>
+    <p class="text-sm text-muted-foreground">{{ selected_document.get_kind_display }}{% if selected_document.description %} - {{ selected_document.description }}{% endif %}</p>
+    <p class="text-sm text-muted-foreground">{% translate "Visible to" %}: {% if selected_document_roles %}{{ selected_document_roles|join:", " }}{% else %}{% translate "All project members" %}{% endif %}</p>
+  </div>
+  {% if documents_error %}<p class="etl-form-error">{{ documents_error }}</p>{% endif %}
+  <ul class="space-y-4">
+    {% for entry in selected_document_versions %}
+    {% with version=entry.version %}
+    <li class="border-t pt-4">
+      <p class="font-medium">
+        v{{ version.number }}, {% translate "valid from" %} {{ version.valid_from|date:"Y-m-d" }}
+        {% if entry.in_force %}<span class="text-sm">[{% translate "In force" %}]</span>{% endif %}
+        {% if version.deprecated_at %}<span class="text-sm">[{% translate "Deprecated" %} {{ version.deprecated_at|date:"Y-m-d" }}]</span>{% endif %}
+      </p>
+      <p class="text-sm text-muted-foreground">
+        {% if version.reference %}{% translate "Reference" %}: {{ version.reference }} - {% endif %}{% translate "Uploaded by" %} {{ version.uploaded_by.get_full_name|default:version.uploaded_by.username }}, {{ version.uploaded_at|date:"Y-m-d H:i" }}
+        {% if version.deprecated_by %} - {% translate "Deprecated by" %} {{ version.deprecated_by.get_full_name|default:version.deprecated_by.username }}{% endif %}
+      </p>
+      {% if version.change_note %}<p class="text-sm">{% translate "Note" %}: {{ version.change_note }}</p>{% endif %}
+      {% if version.file %}
+        <a class="underline text-sm" href="{% url 'project_document_version_download' project.id version.id %}">{% translate "Download" %} {{ version.original_filename }}</a>
+      {% else %}
+        <div class="prose text-sm">{{ version.body_md|markdown_safe }}</div>
+      {% endif %}
+      {% if documents_can_manage and not version.deprecated_at %}
+        <form method="post" hx-post="{% url 'dashboard_tab_project_document_deprecate' project.id version.id %}"
+          hx-target="#project-settings-section-panel" hx-swap="innerHTML"
+          hx-confirm="{% translate 'Deprecate this version? This cannot be undone.' %}">
+          {% csrf_token %}
+          <button class="btn" type="submit">{% translate "Deprecate" %}</button>
+        </form>
+      {% endif %}
+    </li>
+    {% endwith %}
+    {% endfor %}
+  </ul>
+</div>
+{% else %}
+<p class="text-sm text-muted-foreground">{% translate "Select a document to see its versions." %}</p>
+{% endif %}

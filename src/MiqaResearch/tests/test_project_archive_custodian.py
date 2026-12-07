@@ -247,3 +247,13 @@ def test_deactivated_custodian_warns_staff_and_superusers_only(project, archived
     assert marker in _client(staff).get(_section(project, "archive"), **HTMX).content.decode()
     assert marker in _client(superuser).get(_section(project, "archive"), **HTMX).content.decode()
     assert marker not in _client(pi).get(_section(project, "archive"), **HTMX).content.decode()
+
+
+def test_managers_reach_the_documents_section_custodian_does_not_reach_document_views(project, archived):
+    document = ProjectDocument.objects.create(
+        project=project, kind="custom", label="Doc", created_by=archived.archived_by)
+
+    assert _client(archived.archived_by).get(_section(project, "documents"), **HTMX).status_code == 200
+    detail = reverse("dashboard_tab_project_document_detail", args=[project.id, document.id])
+    assert _client(archived.archived_by).get(detail, **HTMX).status_code == 200
+    assert _client(archived.custodian).get(detail, **HTMX).status_code == 404

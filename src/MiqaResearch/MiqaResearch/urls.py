@@ -37,6 +37,9 @@ from MiqaResearch.interfaces.http.views import (
     dashboard_tab_etl_source_locations_create,
     dashboard_tab_etl_storage_browse,
     dashboard_tab_goals,
+    dashboard_tab_project_document_create,
+    dashboard_tab_project_document_deprecate,
+    dashboard_tab_project_document_detail,
     dashboard_tab_project_settings,
     dashboard_tab_project_settings_archive,
     dashboard_tab_project_settings_archive_settings,
@@ -45,6 +48,7 @@ from MiqaResearch.interfaces.http.views import (
     dashboard_tab_project_settings_unarchive,
     landing_page_index,
     monitor_index,
+    project_document_version_download,
 )
 from MiqaResearch.interfaces.http.views.accounts.eid import (
     bankid_login_redirect,
@@ -93,6 +97,10 @@ urlpatterns = [
             path('tabs/settings/archive-settings/', dashboard_tab_project_settings_archive_settings, name='dashboard_tab_project_settings_archive_settings'),
             path('tabs/settings/unarchive/', dashboard_tab_project_settings_unarchive, name='dashboard_tab_project_settings_unarchive'),
             path('tabs/settings/general/', dashboard_tab_project_settings_general_update, name='dashboard_tab_project_settings_general_update'),
+            path('tabs/settings/documents/create/', dashboard_tab_project_document_create, name='dashboard_tab_project_document_create'),
+            path('tabs/settings/documents/<uuid:document_id>/', dashboard_tab_project_document_detail, name='dashboard_tab_project_document_detail'),
+            path('tabs/settings/documents/versions/<uuid:version_id>/deprecate/', dashboard_tab_project_document_deprecate, name='dashboard_tab_project_document_deprecate'),
+            path('documents/versions/<uuid:version_id>/download/', project_document_version_download, name='project_document_version_download'),
             path('tabs/api-clients/', dashboard_tab_api_clients, name='dashboard_tab_api_clients'),
             path('tabs/api-clients/issue/', dashboard_tab_api_client_issue, name='dashboard_tab_api_client_issue'),
             path('tabs/api-clients/<uuid:binding_id>/update/', dashboard_tab_api_client_update, name='dashboard_tab_api_client_update'),
