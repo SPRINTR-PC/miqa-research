@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('data', '0054_archive_settings_event'),
+        ('data', '0055_participant_information_mapping'),
     ]
 
     operations = [
