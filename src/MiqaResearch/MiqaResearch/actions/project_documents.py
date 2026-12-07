@@ -21,6 +21,8 @@ from contract.constants.audit_log import (
 )
 from MiqaResearch.data.models import (
     AuditLog,
+    ParticipantConsent,
+    ParticipantInformationMapping,
     ProjectDocument,
     ProjectDocumentVersion,
     ResearchProject,
@@ -190,5 +192,9 @@ def _hard_delete_locked(record) -> None:
     with transaction.atomic():
         versions = [record] if isinstance(record, ProjectDocumentVersion) else list(record.versions.all())
         files = [version.file for version in versions if version.file]
+        # Consent links and mappings PROTECT the Version (#460): detach them first.
+        ParticipantConsent.objects.filter(participant_information_document_version__in=versions).update(
+            participant_information_document_version=None)
+        ParticipantInformationMapping.objects.filter(document_version__in=versions).delete()
         record.hard_delete()
         transaction.on_commit(lambda: [file.delete(save=False) for file in files])

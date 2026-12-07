@@ -40,10 +40,12 @@ from MiqaResearch.data.models import (
     Measurement,
     ParticipantConsent,
     ParticipantConsentType,
+    ParticipantInformationMapping,
     ParticipantKey,
     PipelineBinding,
     ProjectArchive,
     ProjectDataDeletion,
+    ProjectDocumentVersion,
     ResearchProject,
     ResearchProjectRole,
     ResearchProjectUserRoleMap,
@@ -61,7 +63,7 @@ from MiqaResearch.readers.project_data_deletion import (
 )
 from tests.dicom_fixtures import build_ct_image
 from tests.test_annotations_api import _ingest
-from tests.test_project_guard import _binding
+from tests.test_project_guard import _binding, _pi_version
 
 User = get_user_model()
 TODAY = date(2026, 6, 1)
@@ -310,12 +312,25 @@ def test_completion_is_audited_with_counts_and_sets_the_data_deleted_state(proje
     assert async_to_sync(get_data_deleted_at)(project) == run.finished_at
 
 
-def test_participant_information_mappings_are_a_category_that_exists_even_before_the_model_does(project, custodian):
+def test_consents_and_participant_information_mappings_go_but_the_document_version_stays(
+        project, custodian, superuser):
+    version = _pi_version(project, superuser)
+    ParticipantInformationMapping.objects.create(
+        project=project, source_label="v1", document_version=version, created_by=custodian, updated_by=custodian)
+    participant = StudyParticipant.objects.create(alias1="P-9", research_project=project)
+    ParticipantConsent.objects.create(
+        study_participant=participant, consent_signed_date=timezone.now(),
+        clinic=Clinic.objects.create(clinic_code="S9", clinic_name="Site 9"),
+        consent_type=ParticipantConsentType.objects.create(label="Participation", research_project=project),
+        participant_information_document_version=version)
     archive(project, custodian)
 
     run = run_project_data_deletion(request_deletion(project, custodian).pk)
 
-    assert run.counts["participant_information_mappings"] == 0
+    assert run.status == "completed"
+    assert (run.counts["consents"], run.counts["participant_information_mappings"]) == (1, 1)
+    assert not ParticipantInformationMapping.objects.exists()
+    assert ProjectDocumentVersion.objects.filter(pk=version.pk).exists()
 
 
 # --- resumable -------------------------------------------------------------------------------------------------

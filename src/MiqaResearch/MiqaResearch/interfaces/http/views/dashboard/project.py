@@ -11,6 +11,7 @@ from MiqaResearch.readers.participant_consent_reader import (
 )
 from MiqaResearch.readers.project_archive import is_project_archived
 from MiqaResearch.readers.project_data_deletion import get_data_deleted_at
+from MiqaResearch.readers.project_documents import list_visible_project_documents
 from MiqaResearch.readers.project_settings_permissions import (
     ProjectSettingsPermissions,
     get_project_settings_permissions,
@@ -26,6 +27,8 @@ async def get_user_project_or_404(request, project_id):
     )
     # Drives whether the dashboard tablist offers the Project Settings tab (#450).
     research_project.show_settings_tab = (await get_project_settings_permissions(request, research_project)).can_view
+    # Drives whether the tablist offers the read-only Documents tab (#459).
+    research_project.show_documents_tab = bool(await list_visible_project_documents(user, research_project))
     # Drives the archived chip, banner and disabled controls (spec #449).
     research_project.is_archived = await is_project_archived(research_project)
     # "Data deleted on <date>" chip, derived from the ProjectDataDeletion record (#456).
