@@ -16,6 +16,12 @@
     hx-get="{% url 'dashboard_tab_api_clients' project.id %}" hx-target="#dashboard-tab-panel" hx-swap="innerHTML" hx-push-url="true" hx-sync="#dashboard-tab-panel:replace"
     hx-indicator="#dashboard-tab-loading, #dashboard-tab-panel"
     class="tab inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1_5 text-sm font-medium ring-offset-background ring-offset-2 ring-offset-background ring-1 ring-transparent hover:ring-primary gap-1">{% include 'components/icon.html' with icon_name='shield-check' icon_classes='text-primary' %}{% translate "API Clients" %}</button>
+  {% if project.show_documents_tab %}
+  <button type="button" role="tab" aria-selected="{% if active_tab == 'documents' %}true{% else %}false{% endif %}"
+    hx-get="{% url 'dashboard_tab_documents' project.id %}" hx-target="#dashboard-tab-panel" hx-swap="innerHTML" hx-push-url="true" hx-sync="#dashboard-tab-panel:replace"
+    hx-indicator="#dashboard-tab-loading, #dashboard-tab-panel"
+    class="tab inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1_5 text-sm font-medium ring-offset-background ring-offset-2 ring-offset-background ring-1 ring-transparent hover:ring-primary gap-1">{% include 'components/icon.html' with icon_name='scroll-text' icon_classes='text-primary' %}{% translate "Documents" %}</button>
+  {% endif %}
   {% if project.show_settings_tab %}
   <button type="button" role="tab" aria-selected="{% if active_tab == 'project-settings' %}true{% else %}false{% endif %}"
     hx-get="{% url 'dashboard_tab_project_settings' project.id %}" hx-target="#dashboard-tab-panel" hx-swap="innerHTML" hx-push-url="true" hx-sync="#dashboard-tab-panel:replace"
