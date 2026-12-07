@@ -1,0 +1,9 @@
+{% get_current_language as LANGUAGE_CODE %}
+<div class="container">
+  <div class="etl-workspace">
+    {% include '01_dashboard/_project_settings_sidebar.html' %}
+    <div id="project-settings-section-panel" class="loading-target fw space-y-4">
+      {% include settings_section_panel %}
+    </div>
+  </div>
+</div>

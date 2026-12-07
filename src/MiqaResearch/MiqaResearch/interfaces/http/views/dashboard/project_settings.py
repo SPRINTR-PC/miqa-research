@@ -1,0 +1,100 @@
+"""Project Settings dashboard tab (#450, spec #449): ETL-style section sidebar swapped into one panel. Every view
+resolves the project through `get_user_settings_project_or_404`, so a user who may not see the tab gets a 404."""
+from django.shortcuts import render
+from django.utils.translation import gettext
+from django.utils.translation import gettext_lazy as _
+
+from MiqaResearch.actions.project_settings import ProjectNameTaken, update_project_general
+from MiqaResearch.interfaces.http.forms.project_settings import ProjectGeneralForm
+from MiqaResearch.readers.project_settings import get_project_pis
+
+from .htmx_auth import htmx_login_required
+from .project import get_user_settings_project_or_404
+from .tabs import _htmx_tab_response, _is_partial_request
+
+TAB = "project-settings"
+SIDEBAR = "01_dashboard/_project_settings_sidebar.html"
+
+SECTION_GENERAL = "general"
+SECTION_ARCHIVE = "archive"
+SECTION_DOCUMENTS = "documents"
+SECTION_CONSENT = "consent"
+SECTION_USERS = "users"
+SECTION_GOALS = "goals"
+# key -> (sidebar label, icon, panel template)
+_SECTIONS = {
+    SECTION_GENERAL: (_("General"), "pencil", "01_dashboard/_panel_project_settings_general.html"),
+    SECTION_ARCHIVE: (_("Archive"), "folder-kanban", "01_dashboard/_panel_project_settings_stub.html"),
+    SECTION_DOCUMENTS: (_("Documents"), "scroll-text", "01_dashboard/_panel_project_settings_stub.html"),
+    SECTION_CONSENT: (_("Consent linking"), "shield-check", "01_dashboard/_panel_project_settings_stub.html"),
+    SECTION_USERS: (_("Users & Roles"), "users", "01_dashboard/_panel_project_settings_users.html"),
+    SECTION_GOALS: (_("Goals"), "target", "01_dashboard/_panel_project_settings_goals.html"),
+}
+
+
+def _section(request) -> str:
+    section = request.GET.get("section", SECTION_GENERAL)
+    return section if section in _SECTIONS else SECTION_GENERAL
+
+
+async def _section_context(project, section, *, general_form=None, general_saved=False) -> dict:
+    label, _icon, panel = _SECTIONS[section]
+    context = {
+        "settings_section": section,
+        "settings_section_label": label,
+        "settings_section_panel": panel,
+        "settings_sections": [(key, name, icon) for key, (name, icon, _panel) in _SECTIONS.items()],
+    }
+    if section == SECTION_GENERAL:
+        context["project_pis"] = await get_project_pis(project)
+        context["general_form"] = general_form or ProjectGeneralForm(
+            initial={"name": project.name, "description": project.description})
+        context["general_saved"] = general_saved
+    return context
+
+
+@htmx_login_required
+async def project_settings(request, project_id):
+    project, _permissions = await get_user_settings_project_or_404(request, project_id)
+    context = await _section_context(project, _section(request))
+
+    if _is_partial_request(request):
+        return _htmx_tab_response(
+            request, "01_dashboard/_panel_project_settings.html", project, TAB, extra_context=context)
+
+    return render(request, "01_dashboard/project.html", {"project": project, "active_tab": TAB} | context)
+
+
+@htmx_login_required
+async def project_settings_content(request, project_id):
+    project, _permissions = await get_user_settings_project_or_404(request, project_id)
+
+    if _is_partial_request(request):
+        section = _section(request)
+        context = await _section_context(project, section)
+        return _htmx_tab_response(
+            request, _SECTIONS[section][2], project, TAB, extra_context=context,
+            with_sidebar=True, sidebar_template=SIDEBAR)
+
+    return await project_settings(request, project_id)
+
+
+@htmx_login_required
+async def project_settings_general_update(request, project_id):
+    project, _permissions = await get_user_settings_project_or_404(request, project_id)
+
+    form = ProjectGeneralForm(request.POST)
+    saved = False
+    if form.is_valid():
+        try:
+            await update_project_general(
+                project=project, name=form.cleaned_data["name"], description=form.cleaned_data["description"])
+            saved = True
+        except ProjectNameTaken:
+            form.add_error("name", gettext("A project with this name already exists."))
+
+    context = await _section_context(
+        project, SECTION_GENERAL, general_form=None if saved else form, general_saved=saved)
+    return _htmx_tab_response(
+        request, _SECTIONS[SECTION_GENERAL][2], project, TAB, extra_context=context,
+        with_sidebar=True, sidebar_template=SIDEBAR)

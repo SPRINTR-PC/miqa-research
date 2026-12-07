@@ -1,0 +1,8 @@
+{% get_current_language as LANGUAGE_CODE %}
+<div class="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
+  <p class="font-medium">{% translate "Goals" %}</p>
+  <p class="text-sm text-muted-foreground">{% translate "Placeholder: goals will be managed here. Meanwhile, see the" %}
+    <a class="underline" href="{% url 'dashboard_tab_goals' project.id %}"
+      hx-get="{% url 'dashboard_tab_goals' project.id %}" hx-target="#dashboard-tab-panel" hx-swap="innerHTML" hx-push-url="true">{% translate "Goals tab" %}</a>.
+  </p>
+</div>

@@ -9,15 +9,32 @@ from MiqaResearch.readers.participant_consent_reader import (
     get_project_consent_count,
     get_project_consent_participant_count,
 )
+from MiqaResearch.readers.project_settings_permissions import (
+    ProjectSettingsPermissions,
+    get_project_settings_permissions,
+)
 from MiqaResearch.readers.research_project_reader import get_project_connected_clinics
 
 
 async def get_user_project_or_404(request, project_id):
     user = await request.auser()
-    return await aget_object_or_404(
+    research_project = await aget_object_or_404(
         ResearchProject.objects.filter(researchprojectuserrolemap__user=user).distinct(),
         id=project_id,
     )
+    # Drives whether the dashboard tablist offers the Project Settings tab (#450).
+    research_project.show_settings_tab = (await get_project_settings_permissions(request, research_project)).can_view
+    return research_project
+
+
+async def get_user_settings_project_or_404(request, project_id) -> tuple[ResearchProject, ProjectSettingsPermissions]:
+    """Like `get_user_project_or_404`, narrowed to the Project Settings tab: a member who may not see it gets the same
+    404 as a non-member."""
+    research_project = await get_user_project_or_404(request, project_id)
+    permissions = await get_project_settings_permissions(request, research_project)
+    if not permissions.can_view:
+        raise Http404()
+    return research_project, permissions
 
 
 async def get_user_etl_project_or_404(request, project_id) -> tuple[ResearchProject, EtlPermissions]:
