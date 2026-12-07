@@ -12,7 +12,7 @@
 #
 # Build: docker build -f etl_sandbox.Dockerfile -t mires-etl-sandbox-python:dev .
 # (or `docker compose build mires_etl_sandbox_python`, see docker-compose.dev-test.yml)
-FROM python:3.14-slim-bookworm AS builder
+FROM python:3.14-slim-trixie AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 WORKDIR /app

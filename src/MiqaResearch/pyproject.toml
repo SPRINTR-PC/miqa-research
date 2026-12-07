@@ -4,43 +4,46 @@ version = "0.1.0"
 description = "Add your description here"
 requires-python = ">=3.14"
 dependencies = [
-    "django==6.0.*",
+    "django==6.1.*",
     "django-environ>=0.14.*",
     "django-debug-toolbar",
     "django-htmx>=1.29.0",
-    "django-unfold>=0.104.1",
+    "django-unfold>=0.111.0",
     "django-oauth-toolkit",
-    "django-allauth[mfa,socialaccount]>=65.19.*",
-    "django-rosetta>=0.10.3",
-    "psycopg[binary]>=3.3.3",
+    "django-allauth[mfa,socialaccount]>=65.23.*",
+    "django-rosetta>=0.10.4",
+    "psycopg[binary]>=3.3.9",
     "django-ninja",
     "hvac",
     "httpx",
     "pydicom",
-    "boto3>=1.42.0",
-    "celery>=5.6.3",
+    "boto3>=1.44.19",
+    "celery>=5.7.0",
     "django-celery-beat>=2.9.0",
     "django-celery-results",
     "django-tasks-celery",
     "flower",
     "requests",
-    "polars>=1.40.1",
-    "numpy>=2.4.6",
-    "httpx2>=2.7.0",
-    "django-kpforms>=0.1.28",
-    "pymupdf>=2.1",
-    "granian>=2.8.2",
-    "pytesseract>=0.3.13",
-    "opencv-python-headless>=4.12.0.88",
-    "pillow>=12.0.0",
+    "polars>=2.2.0",
+    "numpy>=2.5.5",
+    "httpx2>=2.18.0",
+    "django-kpforms>=1.0.0",
+    "granian>=2.8.9",
+    "pillow>=13.0.0",
     "django-storages>=1.14.6",
-    "wsidicomizer>=0.30.0",
+    "wsidicomizer>=0.33.0",
     "docker>=7.2.0",
-    "kubernetes>=31.0.0",
+    "kubernetes>=37.0.3",
     "jsonschema>=4.26.0",
-    "opentelemetry-sdk>=1.30",
-    "opentelemetry-exporter-otlp-proto-http>=1.30",
+    "opentelemetry-sdk>=1.45.3",
+    "opentelemetry-exporter-otlp-proto-http>=1.45.3",
 ]
+
+[tool.uv]
+override-dependencies = ["django>=6.0"]
+# Local `uv sync` and dev.Dockerfile get everything. The prod images opt out with
+# `--no-default-groups` and add back only what they run (`--group ocr` for the OCR image).
+default-groups = ["dev", "ocr"]
 
 [dependency-groups]
 # Curated ETL sandbox package sets (#413). `etl-python` is what a Native Script may import beyond the
@@ -48,11 +51,18 @@ dependencies = [
 # group means a new sandbox image key. The sandbox image installs only these two groups.
 etl-python = [
     "pydicom",
-    "polars>=1.40.1",
+    "polars>=2.2.0",
     "numpy>=2.4.6",
 ]
 etl-shim = [
     "pydantic",
+]
+# PROM OCR runner only (MiqaResearch/tasks/ocr/). Installed in the OCR image, not the web image.
+# pymupdf 2.x pulls onnxruntime, hence this group's weight. tesseract-ocr itself is an apt package.
+ocr = [
+    "pymupdf>=2.1",
+    "pytesseract>=0.3.13",
+    "opencv-python-headless>=4.12.0.88",
 ]
 dev = [
     {include-group = "docs"},
