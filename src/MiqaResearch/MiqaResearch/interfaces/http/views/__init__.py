@@ -71,6 +71,7 @@ from .dashboard.etl import (
 from .dashboard.etl import (
     etl_storage_browse as dashboard_tab_etl_storage_browse,
 )
+from .dashboard.consent_linking import project_settings_consent_mapping as dashboard_tab_project_settings_consent_mapping
 from .dashboard.documents_tab import documents_tab as dashboard_tab_documents
 from .dashboard.index import index as dashboard_index
 from .dashboard.project import project as dashboard_project

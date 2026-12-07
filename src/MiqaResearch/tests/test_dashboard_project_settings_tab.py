@@ -145,12 +145,6 @@ def test_placeholders_for_users_and_goals_and_goals_links_to_the_goals_tab(pi_cl
     assert reverse("dashboard_tab_goals", args=[project.id]) in goals
 
 
-@pytest.mark.django_db
-@pytest.mark.parametrize("section", ["consent"])
-def test_sections_not_built_yet_render_a_stub(pi_client, project, section):
-    assert "Not available yet" in pi_client.get(_content_url(project, section)).content.decode()
-
-
 # --- General section ------------------------------------------------------------------------------------------------
 
 

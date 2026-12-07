@@ -70,6 +70,16 @@ class ProjectUnarchiveForm(forms.Form):
         label=_("Reason (Markdown)"), max_length=REASON_MAX_LENGTH, widget=forms.Textarea(attrs={"rows": 3}))
 
 
+class ParticipantInformationMappingForm(forms.Form):
+    """One source label -> Document Version. An empty version removes the mapping."""
+    label = forms.CharField(max_length=100)
+    version = forms.ChoiceField(required=False)
+
+    def __init__(self, *args, version_choices=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["version"].choices = [("", _("Unmapped"))] + list(version_choices)
+
+
 class ProjectDataDeletionForm(forms.Form):
     """Confirmation of an irreversible data deletion (#456, ADR 0038): the project's name typed out, the
     irreversibility box ticked and a required note."""
