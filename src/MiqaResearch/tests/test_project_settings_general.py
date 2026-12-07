@@ -1,9 +1,14 @@
 """Project Settings General section (#450): editing name/description and reading the PI(s)."""
 import pytest
+from django.test import override_settings
 from asgiref.sync import sync_to_async
 from django.contrib.auth import get_user_model
 
-from MiqaResearch.actions.project_settings import ProjectNameTaken, update_project_general
+from MiqaResearch.actions.project_settings import (
+    ConsentProjectProtected,
+    ProjectNameTaken,
+    update_project_general,
+)
 from MiqaResearch.data.models import ResearchProject, ResearchProjectRole, ResearchProjectUserRoleMap
 from MiqaResearch.readers.project_settings import get_project_pis
 
@@ -51,3 +56,27 @@ async def test_get_project_pis_lists_only_pis_ordered_by_username(project):
         await sync_to_async(_assign)(await User.objects.acreate(username=username), project, role)
 
     assert [user.username for user in await get_project_pis(project)] == ["amy", "zed"]
+
+
+@pytest.mark.django_db(transaction=True)
+async def test_the_consent_project_cannot_be_renamed(project):
+    with override_settings(TASK_CONSENT_RESEARCH_PROJECT_NAME="Alpha"), pytest.raises(ConsentProjectProtected):
+        await update_project_general(project=project, name="Renamed", description="x")
+
+    assert (await ResearchProject.objects.aget(pk=project.pk)).name == "Alpha"
+
+
+@pytest.mark.django_db(transaction=True)
+async def test_the_consent_project_description_can_still_change(project):
+    with override_settings(TASK_CONSENT_RESEARCH_PROJECT_NAME="Alpha"):
+        await update_project_general(project=project, name="Alpha", description="new")
+
+    assert (await ResearchProject.objects.aget(pk=project.pk)).description == "new"
+
+
+@pytest.mark.django_db(transaction=True)
+async def test_no_project_can_be_renamed_to_the_consent_project_name(project):
+    with override_settings(TASK_CONSENT_RESEARCH_PROJECT_NAME="Consent"), pytest.raises(ConsentProjectProtected):
+        await update_project_general(project=project, name="Consent", description="x")
+
+    assert (await ResearchProject.objects.aget(pk=project.pk)).name == "Alpha"

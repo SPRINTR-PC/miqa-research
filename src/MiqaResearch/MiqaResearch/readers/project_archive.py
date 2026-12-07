@@ -51,6 +51,12 @@ async def get_custodian_candidates(project: ResearchProject) -> list:
     return [user async for user in queryset]
 
 
+async def is_valid_custodian(project: ResearchProject, user) -> bool:
+    """An active user holding a role on the project."""
+    return await User.objects.filter(
+        pk=user.pk, is_active=True, researchprojectuserrolemap__project=project).aexists()
+
+
 async def get_user_projects(user, *, archived: bool) -> list[ResearchProject]:
     """The projects the user holds a role on: archived ones only, or the active ones (the default list)."""
     queryset = ResearchProject.objects.filter(researchprojectuserrolemap__user=user).distinct()

@@ -4,10 +4,12 @@ from django.http import Http404
 from django.shortcuts import render
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
+from django.views.decorators.http import require_POST
 
 from MiqaResearch.actions.project_archive import (
     ConsentProjectNotArchivable,
     CustodianRequired,
+    InvalidCustodian,
     ProjectAlreadyArchived,
     ProjectNotArchived,
     UnarchiveBlocked,
@@ -20,7 +22,7 @@ from MiqaResearch.actions.project_data_deletion import (
     DeletionNoteRequired,
     request_project_data_deletion,
 )
-from MiqaResearch.actions.project_settings import ProjectNameTaken, update_project_general
+from MiqaResearch.actions.project_settings import ConsentProjectProtected, ProjectNameTaken, update_project_general
 from MiqaResearch.interfaces.http.forms.project_settings import (
     ProjectArchiveForm,
     ProjectArchiveSettingsForm,
@@ -98,7 +100,8 @@ async def _section_context(
         "settings_permissions": permissions,
     }
     if section == SECTION_ARCHIVE:
-        context["archive_history"] = await get_archive_history(project)
+        if permissions.is_manager:  # earlier cycles and their reasons are not for the Custodian-only viewer
+            context["archive_history"] = await get_archive_history(project)
         context["open_archive"] = await get_open_archive(project)
         context["archive_error"] = archive_error
         if project.is_archived:
@@ -169,6 +172,7 @@ async def project_settings_content(request, project_id):
     return await project_settings(request, project_id)
 
 
+@require_POST
 @htmx_login_required
 async def project_settings_general_update(request, project_id):
     project, permissions = await get_user_settings_project_or_404(request, project_id)
@@ -184,6 +188,8 @@ async def project_settings_general_update(request, project_id):
             saved = True
         except ProjectNameTaken:
             form.add_error("name", gettext("A project with this name already exists."))
+        except ConsentProjectProtected:
+            form.add_error("name", gettext("The Consent Project cannot be renamed, and no project can take its name."))
 
     context = await _section_context(
         project, SECTION_GENERAL, permissions, general_form=None if saved else form, general_saved=saved)
@@ -199,6 +205,7 @@ async def _section_response(request, project, permissions, section, **context_kw
         with_sidebar=True, sidebar_template=SIDEBAR)
 
 
+@require_POST
 @htmx_login_required
 async def project_settings_archive(request, project_id):
     project, permissions = await get_user_settings_project_or_404(request, project_id)
@@ -223,9 +230,12 @@ async def project_settings_archive(request, project_id):
             error = gettext("The Consent Project cannot be archived: every project's consent ETL depends on it.")
         except CustodianRequired:
             error = gettext("An Archive Custodian is required.")
+        except InvalidCustodian:
+            error = gettext("The Archive Custodian must be an active user with a role on the project.")
     return await _section_response(request, project, permissions, SECTION_ARCHIVE, archive_form=form, archive_error=error)
 
 
+@require_POST
 @htmx_login_required
 async def project_settings_unarchive(request, project_id):
     project, permissions = await get_user_settings_project_or_404(request, project_id)
@@ -249,6 +259,7 @@ async def project_settings_unarchive(request, project_id):
     return await _section_response(request, project, permissions, SECTION_ARCHIVE, unarchive_form=form, archive_error=error)
 
 
+@require_POST
 @htmx_login_required
 async def project_settings_archive_settings(request, project_id):
     project, permissions = await get_user_settings_project_or_404(request, project_id)
@@ -266,16 +277,20 @@ async def project_settings_archive_settings(request, project_id):
             current_date=open_archive.deletion_eligible_date)
         if form.is_valid():
             data = form.cleaned_data
-            await update_archive_settings(
-                project=project, edited_by=await request.auser(), custodian=data["custodian"],
-                deletion_eligible_date=data["deletion_eligible_date"],
-                monitor_inclusion=data["monitor_inclusion"], request=request)
-            project.monitor_inclusion = data["monitor_inclusion"]
-            form = None
+            try:
+                await update_archive_settings(
+                    project=project, edited_by=await request.auser(), custodian=data["custodian"],
+                    deletion_eligible_date=data["deletion_eligible_date"],
+                    monitor_inclusion=data["monitor_inclusion"], request=request)
+                project.monitor_inclusion = data["monitor_inclusion"]
+                form = None
+            except InvalidCustodian:
+                error = gettext("The Archive Custodian must be an active user with a role on the project.")
     return await _section_response(
         request, project, permissions, SECTION_ARCHIVE, archive_settings_form=form, archive_error=error)
 
 
+@require_POST
 @htmx_login_required
 async def project_settings_data_deletion(request, project_id):
     project, permissions = await get_user_settings_project_or_404(request, project_id)

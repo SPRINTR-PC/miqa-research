@@ -189,3 +189,21 @@ def test_blank_name_is_rejected(pi_client, project):
 
     project.refresh_from_db()
     assert project.name == "Settings Project"
+
+
+@pytest.mark.parametrize("name", [
+    "general_update", "archive", "unarchive", "archive_settings", "data_deletion"])
+def test_post_only_settings_views_reject_get(project, pi_client, name):
+    url = reverse(f"dashboard_tab_project_settings_{name}", args=[project.id])
+
+    assert pi_client.get(url, **HTMX).status_code == 405
+
+
+def test_renaming_the_consent_project_is_refused_with_a_message(project, pi_client, settings):
+    settings.TASK_CONSENT_RESEARCH_PROJECT_NAME = project.name
+
+    response = pi_client.post(_update_url(project), {"name": "Renamed", "description": "x"}, **HTMX)
+
+    assert response.status_code == 200
+    assert "cannot be renamed" in response.content.decode()
+    assert ResearchProject.objects.get(pk=project.pk).name == "Settings Project"

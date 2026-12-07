@@ -16,13 +16,21 @@ from contract.constants.audit_log import (
 from MiqaResearch.actions.project_archive import (
     ConsentProjectNotArchivable,
     CustodianRequired,
+    InvalidCustodian,
     ProjectAlreadyArchived,
     ProjectNotArchived,
     UnarchiveBlocked,
     archive_project,
     unarchive_project,
+    update_archive_settings,
 )
-from MiqaResearch.data.models import AuditLog, ProjectArchive, ResearchProject
+from MiqaResearch.data.models import (
+    AuditLog,
+    ProjectArchive,
+    ResearchProject,
+    ResearchProjectRole,
+    ResearchProjectUserRoleMap,
+)
 from MiqaResearch.readers.project_archive import get_archive_history, is_project_archived
 
 User = get_user_model()
@@ -34,8 +42,15 @@ def project(db):
 
 
 @pytest.fixture
-def pi(db):
-    return User.objects.create_user(username="pi", password="pw")
+def pi(db, project):
+    user = User.objects.create_user(username="pi", password="pw")
+    _give_role(user, project)
+    return user
+
+
+def _give_role(user, project, role_name="PI"):
+    role, _ = ResearchProjectRole.objects.get_or_create(name=role_name, defaults={"description": role_name})
+    ResearchProjectUserRoleMap.objects.create(user=user, project=project, role=role)
 
 
 def _archive_kwargs(project, user, **extra):
@@ -109,6 +124,36 @@ async def test_archiving_twice_is_refused(project, pi):
 async def test_archive_requires_a_custodian(project, pi):
     with pytest.raises(CustodianRequired):
         await archive_project(**_archive_kwargs(project, pi, custodian=None))
+
+
+@pytest.mark.django_db(transaction=True)
+async def test_archive_refuses_a_custodian_without_a_role_on_the_project(project, pi):
+    outsider = await User.objects.acreate(username="outsider")
+
+    with pytest.raises(InvalidCustodian):
+        await archive_project(**_archive_kwargs(project, pi, custodian=outsider))
+
+    assert not await is_project_archived(project)
+
+
+@pytest.mark.django_db(transaction=True)
+async def test_archive_refuses_an_inactive_custodian(project, pi):
+    await User.objects.filter(pk=pi.pk).aupdate(is_active=False)
+
+    with pytest.raises(InvalidCustodian):
+        await archive_project(**_archive_kwargs(project, pi))
+
+
+@pytest.mark.django_db(transaction=True)
+async def test_update_archive_settings_refuses_an_invalid_custodian(project, pi):
+    await archive_project(**_archive_kwargs(project, pi))
+    outsider = await User.objects.acreate(username="outsider")
+
+    with pytest.raises(InvalidCustodian):
+        await update_archive_settings(
+            project=project, edited_by=pi, custodian=outsider, deletion_eligible_date=None, monitor_inclusion=True)
+
+    assert (await ProjectArchive.objects.aget(project=project)).custodian_id == pi.pk
 
 
 @pytest.mark.django_db(transaction=True)

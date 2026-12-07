@@ -4,16 +4,17 @@ from datetime import date
 
 from django.db.models import Q
 
-from contract.constants.research_project_role import PROJECT_ROLE_ADMIN, PROJECT_ROLE_PI
 from MiqaResearch.data.models import (
     ProjectDocument,
     ProjectDocumentVersion,
     ResearchProject,
+    ResearchProjectRole,
     ResearchProjectUserRoleMap,
 )
 from MiqaResearch.readers.project_archive import is_archive_custodian
+from MiqaResearch.readers.project_settings_permissions import PROJECT_SETTINGS_ROLES
 
-PROJECT_DOCUMENT_MANAGE_ROLES = (PROJECT_ROLE_PI, PROJECT_ROLE_ADMIN)
+PROJECT_DOCUMENT_MANAGE_ROLES = PROJECT_SETTINGS_ROLES
 
 
 async def get_version_in_force(document: ProjectDocument, on_date: date) -> ProjectDocumentVersion | None:
@@ -86,3 +87,13 @@ async def get_document_versions(document: ProjectDocument, on_date: date) -> lis
         {"version": version, "in_force": in_force is not None and version.pk == in_force.pk}
         async for version in document.versions.select_related("uploaded_by", "deprecated_by")
     ]
+
+
+async def get_project_document_version(project: ResearchProject, version_id) -> ProjectDocumentVersion | None:
+    """The Version (with its Document) when it belongs to `project`, else None."""
+    return await ProjectDocumentVersion.objects.select_related("document").filter(
+        pk=version_id, document__project=project).afirst()
+
+
+async def list_roles_by_ids(role_ids) -> list[ResearchProjectRole]:
+    return [role async for role in ResearchProjectRole.objects.filter(id__in=role_ids)]

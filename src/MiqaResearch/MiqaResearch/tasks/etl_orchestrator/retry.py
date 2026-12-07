@@ -43,10 +43,10 @@ def handle_run_exception(job: EtlJob, exc: Exception) -> EtlJob | None:
 def retry_infra_failure(job: EtlJob, *, reason: str) -> EtlJob | None:
     from django.conf import settings
 
-    fail_job(job, reason=reason)
     if is_project_archived_sync(job.binding.project_id):
         fail_job(job, reason=f"{PROJECT_ARCHIVED_REASON}: not retried")
         return None
+    fail_job(job, reason=reason)
     if job.attempt >= settings.ETL_JOB_MAX_AUTO_RETRIES:
         return None
     return _create_retry(job)

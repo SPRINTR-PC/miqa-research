@@ -7,11 +7,11 @@
     <h1 class="font-bold text-3xl tracking-tight">{{ project.name }}</h1>
     <span class="rounded-full text-sm flex items-center gap-1 bg-primary/20 px-3 py-1"><div class="icon small-inline-icon">{% include "components/icon.html" with bare_icon=1 icon_name="users" %}</div>{{ participant_count }} {% translate "participants" %}</span>
     <span class="rounded-full text-sm flex items-center gap-1 bg-primary/20 px-3 py-1">{{ site_count }} {% translate "sites" %}</span>
-    {# Archived / Data deleted chips (header chips area) are rendered by later slices when project.is_archived exists. #}
+    {# Data deleted / Archived chips. #}
     {% if project.data_deleted_at %}<span id="project-data-deleted-chip" class="rounded-full text-sm bg-primary/20 px-3 py-1">{% blocktranslate with at=project.data_deleted_at|date:"Y-m-d" %}Data deleted on {{ at }}{% endblocktranslate %}</span>{% endif %}
     {% if project.is_archived %}<span id="project-status-chip" class="rounded-full text-sm bg-primary/20 px-3 py-1">{% translate "Archived" %}</span>{% endif %}
   </div>
-  {# Archived banner area (rendered by later slices). #}
+  {# Archived banner. #}
   {% if project.is_archived %}<div id="project-banner" class="rounded-md border p-3 text-sm">{% translate "This project is archived and read-only." %}</div>{% endif %}
   <p class="text-muted-foreground mt-1">{{ project.description }}</p>
 

@@ -23,6 +23,11 @@ def get_mapping_lookup_sync(project_id) -> dict[str, UUID]:
         .values_list("source_label", "document_version_id"))
 
 
+async def get_mapping(project: ResearchProject, raw_label: str) -> ParticipantInformationMapping | None:
+    return await ParticipantInformationMapping.objects.filter(
+        project=project, source_label=normalise_participant_information_label(raw_label)).afirst()
+
+
 def derive_document_version_id(lookup: dict[str, UUID], raw_label: str | None) -> UUID | None:
     return lookup.get(normalise_participant_information_label(raw_label))
 

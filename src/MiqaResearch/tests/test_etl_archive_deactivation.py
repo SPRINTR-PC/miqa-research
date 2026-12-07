@@ -31,6 +31,8 @@ from MiqaResearch.data.models import (
     PipelineBinding,
     ProjectArchive,
     ResearchProject,
+    ResearchProjectRole,
+    ResearchProjectUserRoleMap,
     StudyParticipant,
 )
 from MiqaResearch.etl_datatypes import load_jsonl
@@ -80,6 +82,8 @@ def binding(project, script_version):
 
 
 def archive(project, user):
+    role, _ = ResearchProjectRole.objects.get_or_create(name="PI", defaults={"description": "PI"})
+    ResearchProjectUserRoleMap.objects.get_or_create(user=user, project=project, role=role)
     return async_to_sync(archive_project)(
         project=project, archived_by=user, reason_md="done", custodian=user, deletion_eligible_date=None,
         monitor_inclusion=True)
@@ -222,6 +226,7 @@ def test_retry_infra_failure_does_not_retry_on_an_archived_project(project, user
     job.refresh_from_db()
     assert job.status == ETL_JOB_STATUS_FAILED
     assert "project_archived" in job.log
+    assert job.log.count("[orchestrator]") == 1
     assert EtlJob.objects.filter(binding=binding).count() == 1
 
 

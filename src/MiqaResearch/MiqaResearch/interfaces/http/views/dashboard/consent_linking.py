@@ -4,16 +4,14 @@ from django.http import Http404
 from django.utils.translation import gettext
 from django.views.decorators.http import require_POST
 
-from helpers.participant_information_label import normalise_participant_information_label
 from MiqaResearch.actions.participant_information_mapping import (
     ParticipantInformationMappingError,
     remove_participant_information_mapping,
     set_participant_information_mapping,
 )
 from MiqaResearch.actions.project_guard import ProjectArchived
-from MiqaResearch.data.models import ParticipantInformationMapping
 from MiqaResearch.interfaces.http.forms.project_settings import ParticipantInformationMappingForm
-from MiqaResearch.readers.participant_information_mapping import list_mappable_versions
+from MiqaResearch.readers.participant_information_mapping import get_mapping, list_mappable_versions
 
 from .htmx_auth import htmx_login_required
 from .project import get_user_settings_project_or_404
@@ -30,8 +28,7 @@ async def _apply(request, project, form, versions) -> str | None:
             await set_participant_information_mapping(
                 project=project, user=user, request=request, source_label=label, document_version=version)
             return None
-        mapping = await ParticipantInformationMapping.objects.filter(
-            project=project, source_label=normalise_participant_information_label(label)).afirst()
+        mapping = await get_mapping(project, label)
         if mapping is not None:
             await remove_participant_information_mapping(mapping=mapping, user=user, request=request)
     except ProjectArchived:

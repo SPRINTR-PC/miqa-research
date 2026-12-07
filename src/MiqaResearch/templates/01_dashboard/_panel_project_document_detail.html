@@ -25,7 +25,7 @@
       {% if version.file %}
         <a class="underline text-sm" href="{% url 'project_document_version_download' project.id version.id %}">{% translate "Download" %} {{ version.original_filename }}</a>
       {% else %}
-        <div class="prose text-sm">{{ version.body_md|markdown_safe }}</div>
+        <div class="prose text-sm">{{ version.body_md|markdown_escaped }}</div>
       {% endif %}
       {% if documents_can_manage and not version.deprecated_at %}
         <form method="post" hx-post="{% url 'dashboard_tab_project_document_deprecate' project.id version.id %}"

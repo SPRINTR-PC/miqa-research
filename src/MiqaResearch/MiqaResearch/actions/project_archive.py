@@ -14,7 +14,7 @@ from contract.constants.audit_log import (
 )
 from MiqaResearch.actions.project_deactivators import run_project_deactivators
 from MiqaResearch.data.models import AuditLog, ProjectArchive, ResearchProject
-from MiqaResearch.readers.project_archive import has_data_deletion_started
+from MiqaResearch.readers.project_archive import has_data_deletion_started, is_valid_custodian
 
 
 class ProjectAlreadyArchived(Exception):
@@ -27,6 +27,10 @@ class ProjectNotArchived(Exception):
 
 class CustodianRequired(Exception):
     """An archive needs an Archive Custodian."""
+
+
+class InvalidCustodian(Exception):
+    """The Custodian must be an active user holding a role on the project."""
 
 
 class ConsentProjectNotArchivable(Exception):
@@ -63,6 +67,8 @@ async def archive_project(
         deletion_eligible_date: datetime.date | None, monitor_inclusion: bool, request=None) -> ProjectArchive:
     if custodian is None:
         raise CustodianRequired()
+    if not await is_valid_custodian(project, custodian):
+        raise InvalidCustodian()
     consent_project = settings.TASK_CONSENT_RESEARCH_PROJECT_NAME
     if consent_project and project.name == consent_project:
         raise ConsentProjectNotArchivable()
@@ -128,6 +134,8 @@ async def update_archive_settings(
     the caller has checked `can_edit_archive_settings`. Audits only an actual change (before/after in metadata)."""
     if custodian is None:
         raise CustodianRequired()
+    if not await is_valid_custodian(project, custodian):
+        raise InvalidCustodian()
     return await _update_archive_settings(
         project=project, edited_by=edited_by, custodian=custodian, deletion_eligible_date=deletion_eligible_date,
         monitor_inclusion=monitor_inclusion, request=request)

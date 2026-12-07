@@ -4,7 +4,7 @@ so nothing here checks archive state."""
 from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden
-from django.shortcuts import aget_object_or_404, render
+from django.shortcuts import render
 from django.views.decorators.http import require_POST
 
 from MiqaResearch.actions.project_documents import (
@@ -14,8 +14,11 @@ from MiqaResearch.actions.project_documents import (
     create_project_document,
     deprecate_document_version,
 )
-from MiqaResearch.data.models import ProjectDocumentVersion, ResearchProjectRole
-from MiqaResearch.readers.project_documents import can_view_project_document
+from MiqaResearch.readers.project_documents import (
+    can_view_project_document,
+    get_project_document_version,
+    list_roles_by_ids,
+)
 
 from .htmx_auth import htmx_login_required
 from .project import get_user_project_or_404, get_user_settings_project_or_404
@@ -75,7 +78,7 @@ async def project_document_create(request, project_id):
             if document is None:
                 raise Http404()
         else:
-            roles = [role async for role in ResearchProjectRole.objects.filter(id__in=data["visible_to_roles"])]
+            roles = await list_roles_by_ids(data["visible_to_roles"])
             document = await create_project_document(
                 project=project, user=user, request=request, kind=data["kind"], label=data["label"],
                 description=data["description"], visible_to_roles=roles)
@@ -96,9 +99,8 @@ async def project_document_create(request, project_id):
 async def project_document_deprecate(request, project_id, version_id):
     project, permissions = await _get_manager_project_or_404(request, project_id)
     user = await request.auser()
-    version = await aget_object_or_404(
-        ProjectDocumentVersion.objects.select_related("document"), pk=version_id, document__project=project)
-    if not await can_view_project_document(user, version.document):
+    version = await get_project_document_version(project, version_id)
+    if version is None or not await can_view_project_document(user, version.document):
         raise Http404()
     error = None
     try:
@@ -117,9 +119,8 @@ async def project_document_version_download(request, project_id, version_id):
         raise Http404()
     project = await get_user_project_or_404(request, project_id)
     user = await request.auser()
-    version = await aget_object_or_404(
-        ProjectDocumentVersion.objects.select_related("document"), pk=version_id, document__project=project)
-    if not version.file or not await can_view_project_document(user, version.document):
+    version = await get_project_document_version(project, version_id)
+    if version is None or not version.file or not await can_view_project_document(user, version.document):
         raise Http404()
     if (version.size or 0) > settings.PROJECT_DOCUMENT_MAX_BYTES:
         return HttpResponse(status=413)

@@ -188,6 +188,19 @@ def test_custodian_sees_the_settings_tab_with_only_the_archive_section(project, 
         assert f"section={other}" not in html
 
 
+def test_archive_history_is_hidden_from_the_custodian_but_shown_to_managers(project, archived):
+    ProjectArchive.objects.create(
+        project=project, archived_by=archived.archived_by, reason_md="earlier-cycle-reason", custodian=archived.custodian,
+        archived_at=timezone.now() - datetime.timedelta(days=9), unarchived_at=timezone.now() - datetime.timedelta(days=5),
+        unarchived_by=archived.archived_by, unarchive_reason_md="x")
+
+    custodian_html = _client(archived.custodian).get(_url(SETTINGS_URL, project), **HTMX).content.decode()
+    pi_html = _client(archived.archived_by).get(_section(project, "archive"), **HTMX).content.decode()
+
+    assert "earlier-cycle-reason" not in custodian_html and "archive-history" not in custodian_html
+    assert "earlier-cycle-reason" in pi_html
+
+
 @pytest.mark.parametrize("section", ["general", "documents", "consent", "users", "goals", "bogus"])
 def test_custodian_cannot_reach_other_sections(project, archived, section):
     assert _client(archived.custodian).get(_section(project, section), **HTMX).status_code == 404
