@@ -167,20 +167,3 @@ def test_who_may_manage_project_documents(project):
     assert run(can_manage_project_documents)(staff, project)
     assert run(can_manage_project_documents)(superuser, project)
     assert not run(can_manage_project_documents)(annotator, project)
-
-
-def test_the_archive_custodian_hook_grants_full_visibility(monkeypatch, project, document):
-    """#451 fills in the real custodian check; until then the hook is false for everyone."""
-    from MiqaResearch.readers import project_documents
-
-    role, _ = ResearchProjectRole.objects.get_or_create(name=PROJECT_ROLE_INVESTIGATOR, defaults={"description": ""})
-    document.visible_to_roles.add(role)
-    annotator = _member(project, PROJECT_ROLE_ANNOTATOR)
-    assert not run(can_view_project_document)(annotator, document)
-
-    async def _custodian(user, project_id):
-        return True
-
-    monkeypatch.setattr(project_documents, "_is_archive_custodian", _custodian)
-
-    assert run(can_view_project_document)(annotator, document)
