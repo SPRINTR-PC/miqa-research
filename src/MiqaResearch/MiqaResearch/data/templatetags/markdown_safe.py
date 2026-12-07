@@ -1,11 +1,8 @@
 from django import template
-from django.utils.safestring import mark_safe
 
-from helpers.markdown_safe import render_markdown_safe
+from helpers.markdown_safe import render_markdown_escaped
 
 register = template.Library()
-
-
-@register.filter
-def markdown_safe(text):
-    return mark_safe(render_markdown_safe(text))
+register.filter("markdown_escaped", render_markdown_escaped)
+# Alias used by the Project Documents templates.
+register.filter("markdown_safe", render_markdown_escaped)

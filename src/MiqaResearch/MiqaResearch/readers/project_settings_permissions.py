@@ -23,6 +23,11 @@ class ProjectSettingsPermissions:
     def can_edit_general(self) -> bool:
         return self.can_view
 
+    @property
+    def can_archive(self) -> bool:
+        """Archive, unarchive (spec #449): the same people who see the tab."""
+        return self.can_view
+
 
 def project_settings_permissions_for_roles(
         *, role_names, is_superuser: bool = False, is_staff: bool = False) -> ProjectSettingsPermissions:

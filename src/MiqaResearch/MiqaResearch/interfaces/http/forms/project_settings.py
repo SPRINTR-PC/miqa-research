@@ -1,9 +1,44 @@
 """Validation-only forms for the Project Settings tab (#450). Never call `.save()`; a view hands `cleaned_data` to an
 Action in `MiqaResearch.actions.project_settings`."""
 from django import forms
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+
+REASON_MAX_LENGTH = 5000
 
 
 class ProjectGeneralForm(forms.Form):
     name = forms.CharField(label=_("Display name"), max_length=100)
     description = forms.CharField(label=_("Description"), widget=forms.Textarea(attrs={"rows": 5}))
+
+
+class ProjectArchiveForm(forms.Form):
+    reason_md = forms.CharField(
+        label=_("Reason (Markdown)"), max_length=REASON_MAX_LENGTH, widget=forms.Textarea(attrs={"rows": 4}))
+    custodian = forms.ChoiceField(label=_("Archive Custodian"), choices=())
+    deletion_eligible_date = forms.DateField(
+        label=_("Deletion Eligible Date"), required=False, widget=forms.DateInput(attrs={"type": "date"}),
+        help_text=_("Empty means no deletion is desired."))
+    monitor_inclusion = forms.BooleanField(
+        label=_("Include this project's data in the general monitor view"), required=False, initial=True)
+
+    def __init__(self, *args, custodians, **kwargs):
+        """`custodians`: the active users holding a role on the project (`get_custodian_candidates`), loaded by the
+        view so the form never queries in an async context."""
+        super().__init__(*args, **kwargs)
+        self._custodians = {str(user.pk): user for user in custodians}
+        self.fields["custodian"].choices = [(str(user.pk), user.username) for user in custodians]
+
+    def clean_custodian(self):
+        return self._custodians[self.cleaned_data["custodian"]]
+
+    def clean_deletion_eligible_date(self):
+        date = self.cleaned_data["deletion_eligible_date"]
+        if date is not None and date < timezone.localdate():
+            raise forms.ValidationError(_("The date must be today or later."))
+        return date
+
+
+class ProjectUnarchiveForm(forms.Form):
+    reason_md = forms.CharField(
+        label=_("Reason (Markdown)"), max_length=REASON_MAX_LENGTH, widget=forms.Textarea(attrs={"rows": 3}))

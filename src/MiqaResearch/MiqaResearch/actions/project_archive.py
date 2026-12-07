@@ -1,0 +1,87 @@
+"""Archive and unarchive a Research Project (#451, spec #449, ADR 0037). Input is pre-validated by the form; the
+actions enforce the business preconditions and write the audit event."""
+import datetime
+
+from asgiref.sync import sync_to_async
+from django.conf import settings
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from contract.constants.audit_log import EVENT_TYPE_PROJECT_ARCHIVED, EVENT_TYPE_PROJECT_UNARCHIVED
+from MiqaResearch.data.models import AuditLog, ProjectArchive, ResearchProject
+from MiqaResearch.readers.project_archive import has_data_deletion_started
+
+
+class ProjectAlreadyArchived(Exception):
+    """The project already has an open archive record."""
+
+
+class ProjectNotArchived(Exception):
+    """Unarchive of a project that is not archived."""
+
+
+class CustodianRequired(Exception):
+    """An archive needs an Archive Custodian."""
+
+
+class ConsentProjectNotArchivable(Exception):
+    """The Consent Project feeds every other project's consent ETL and cannot be archived."""
+
+
+class UnarchiveBlocked(Exception):
+    """A data deletion has started; the archive can no longer be reversed."""
+
+
+@sync_to_async
+def _archive(*, project, archived_by, reason_md, custodian, deletion_eligible_date, monitor_inclusion, request):
+    try:
+        with transaction.atomic():
+            row = ProjectArchive.objects.create(
+                project=project, archived_by=archived_by, reason_md=reason_md, custodian=custodian,
+                deletion_eligible_date=deletion_eligible_date)
+            project.monitor_inclusion = monitor_inclusion
+            project.save(update_fields=["monitor_inclusion"])
+            AuditLog.objects.record(
+                EVENT_TYPE_PROJECT_ARCHIVED, user=archived_by, request=request, project=project,
+                metadata={
+                    "archive_id": str(row.pk), "custodian": custodian.pk, "monitor_inclusion": monitor_inclusion,
+                    "deletion_eligible_date": deletion_eligible_date.isoformat() if deletion_eligible_date else None,
+                })
+    except IntegrityError:
+        raise ProjectAlreadyArchived() from None
+    return row
+
+
+async def archive_project(
+        *, project: ResearchProject, archived_by, reason_md: str, custodian,
+        deletion_eligible_date: datetime.date | None, monitor_inclusion: bool, request=None) -> ProjectArchive:
+    if custodian is None:
+        raise CustodianRequired()
+    consent_project = settings.TASK_CONSENT_RESEARCH_PROJECT_NAME
+    if consent_project and project.name == consent_project:
+        raise ConsentProjectNotArchivable()
+    return await _archive(
+        project=project, archived_by=archived_by, reason_md=reason_md, custodian=custodian,
+        deletion_eligible_date=deletion_eligible_date, monitor_inclusion=monitor_inclusion, request=request)
+
+
+@sync_to_async
+def _unarchive(*, project, unarchived_by, reason_md, request):
+    with transaction.atomic():
+        row = ProjectArchive.objects.select_for_update().filter(project=project, unarchived_at__isnull=True).first()
+        if row is None:
+            raise ProjectNotArchived()
+        row.unarchived_at = timezone.now()
+        row.unarchived_by = unarchived_by
+        row.unarchive_reason_md = reason_md
+        row.save(update_fields=["unarchived_at", "unarchived_by", "unarchive_reason_md"])
+        AuditLog.objects.record(
+            EVENT_TYPE_PROJECT_UNARCHIVED, user=unarchived_by, request=request, project=project,
+            metadata={"archive_id": str(row.pk)})
+    return row
+
+
+async def unarchive_project(*, project: ResearchProject, unarchived_by, reason_md: str, request=None) -> ProjectArchive:
+    if await has_data_deletion_started(project):
+        raise UnarchiveBlocked()
+    return await _unarchive(project=project, unarchived_by=unarchived_by, reason_md=reason_md, request=request)

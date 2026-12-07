@@ -9,6 +9,10 @@
       {% manual_link "user" "app-dashboard-overview" %}
     </div>
     <p class="text-muted-foreground mt-1">{% translate "Research projects you are part of." %}</p>
+    <p class="text-sm mt-1">
+      {% if show_archived %}<a class="underline" href="{% url 'dashboard' %}">{% translate "Show active projects" %}</a>
+      {% else %}<a class="underline" href="{% url 'dashboard' %}?archived=1">{% translate "Archived" %}</a>{% endif %}
+    </p>
   </div>
   {% if projects %}
   <div class="grid sm:grid-cols-3 gap-4">

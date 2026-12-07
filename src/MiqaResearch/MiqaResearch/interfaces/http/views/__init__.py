@@ -78,6 +78,8 @@ from .dashboard.project_documents import project_document_deprecate as dashboard
 from .dashboard.project_documents import project_document_detail as dashboard_tab_project_document_detail
 from .dashboard.project_documents import project_document_version_download
 from .dashboard.project_settings import project_settings as dashboard_tab_project_settings
+from .dashboard.project_settings import project_settings_archive as dashboard_tab_project_settings_archive
+from .dashboard.project_settings import project_settings_unarchive as dashboard_tab_project_settings_unarchive
 from .dashboard.project_settings import project_settings_content as dashboard_tab_project_settings_content
 from .dashboard.project_settings import (
     project_settings_general_update as dashboard_tab_project_settings_general_update,

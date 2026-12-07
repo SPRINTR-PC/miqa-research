@@ -8,6 +8,7 @@ dependencies = [
     "django-environ>=0.14.*",
     "django-debug-toolbar",
     "django-htmx>=1.29.0",
+    "markdown>=3.10.2",
     "django-unfold>=0.111.0",
     "django-oauth-toolkit",
     "django-allauth[mfa,socialaccount]>=65.23.*",
@@ -74,7 +75,6 @@ dev = [
     "pytest-benchmark",
     "hypothesis",
     "moto[s3]>=5.0.0",
-    "markdown>=3.10.2",
 ]
 docs = [
     "sphinx",

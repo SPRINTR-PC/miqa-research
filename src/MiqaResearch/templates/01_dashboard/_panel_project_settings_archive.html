@@ -1,0 +1,70 @@
+{% load markdown_safe %}
+{% get_current_language as LANGUAGE_CODE %}
+{% if archive_error %}<p class="etl-form-error" role="alert">{{ archive_error }}</p>{% endif %}
+{% if project.is_archived %}
+<div id="archive-record" class="rounded-lg border bg-card text-card-foreground shadow-sm p-6 space-y-2">
+  <p class="font-medium">{% translate "Archive record" %}</p>
+  {% if open_archive %}
+  <p class="text-sm text-muted-foreground">
+    {% blocktranslate with by=open_archive.archived_by.username at=open_archive.archived_at|date:"Y-m-d H:i" %}Archived by {{ by }} on {{ at }}.{% endblocktranslate %}
+  </p>
+  <div class="markdown-body">{{ open_archive.reason_md|markdown_escaped }}</div>
+  <dl class="text-sm">
+    <dt class="font-medium">{% translate "Archive Custodian" %}</dt><dd>{{ open_archive.custodian.username }}</dd>
+    <dt class="font-medium">{% translate "Deletion Eligible Date" %}</dt>
+    <dd>{{ open_archive.deletion_eligible_date|date:"Y-m-d"|default:_("None (no deletion desired)") }}</dd>
+    <dt class="font-medium">{% translate "Monitor inclusion" %}</dt>
+    <dd>{% if project.monitor_inclusion %}{% translate "Included" %}{% else %}{% translate "Excluded" %}{% endif %}</dd>
+  </dl>
+  {% endif %}
+</div>
+<div class="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
+  <p class="font-medium mb-2">{% translate "Unarchive" %}</p>
+  <p class="text-sm text-muted-foreground">{% translate "ETL pipeline bindings stay inactive until re-enabled by hand." %}</p>
+  <form method="post" hx-post="{% url 'dashboard_tab_project_settings_unarchive' project.id %}" hx-target="#project-settings-section-panel" hx-swap="innerHTML"
+    hx-confirm="{% translate 'Unarchive this project?' %}">
+    {% csrf_token %}
+    <label class="etl-field"><span>{{ unarchive_form.reason_md.label }}</span>{{ unarchive_form.reason_md }}
+      {% for error in unarchive_form.reason_md.errors %}<p class="etl-form-error">{{ error }}</p>{% endfor %}
+    </label>
+    <button class="btn" type="submit">{% translate "Unarchive" %}</button>
+  </form>
+</div>
+{% else %}
+<div class="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
+  <p class="font-medium mb-2">{% translate "Archive this project" %}</p>
+  <p class="text-sm text-muted-foreground">{% translate "An archived project is read-only, its ETL pipeline bindings are deactivated and its bound API clients stop working." %}</p>
+  <form method="post" hx-post="{% url 'dashboard_tab_project_settings_archive' project.id %}" hx-target="#project-settings-section-panel" hx-swap="innerHTML"
+    hx-confirm="{% translate 'Archive this project? It becomes read-only and its ETL bindings are deactivated.' %}">
+    {% csrf_token %}
+    <label class="etl-field"><span>{{ archive_form.reason_md.label }}</span>{{ archive_form.reason_md }}
+      {% for error in archive_form.reason_md.errors %}<p class="etl-form-error">{{ error }}</p>{% endfor %}
+    </label>
+    <label class="etl-field"><span>{{ archive_form.custodian.label }}</span>{{ archive_form.custodian }}
+      {% for error in archive_form.custodian.errors %}<p class="etl-form-error">{{ error }}</p>{% endfor %}
+    </label>
+    <label class="etl-field"><span>{{ archive_form.deletion_eligible_date.label }}</span>{{ archive_form.deletion_eligible_date }}
+      <small>{{ archive_form.deletion_eligible_date.help_text }}</small>
+      {% for error in archive_form.deletion_eligible_date.errors %}<p class="etl-form-error">{{ error }}</p>{% endfor %}
+    </label>
+    <label class="etl-field">{{ archive_form.monitor_inclusion }} <span>{{ archive_form.monitor_inclusion.label }}</span></label>
+    <button class="btn" type="submit">{% translate "Archive project" %}</button>
+  </form>
+</div>
+{% endif %}
+{% if archive_history %}
+<div id="archive-history" class="rounded-lg border bg-card text-card-foreground shadow-sm p-6 space-y-3">
+  <p class="font-medium">{% translate "Archive history" %}</p>
+  {% for row in archive_history %}
+  <div class="text-sm border-t pt-2">
+    <p class="text-muted-foreground">
+      {% blocktranslate with by=row.archived_by.username at=row.archived_at|date:"Y-m-d H:i" %}Archived by {{ by }} on {{ at }}{% endblocktranslate %}
+      {% if row.unarchived_at %}&middot; {% blocktranslate with by=row.unarchived_by.username at=row.unarchived_at|date:"Y-m-d H:i" %}unarchived by {{ by }} on {{ at }}{% endblocktranslate %}
+      {% else %}&middot; {% translate "current" %}{% endif %}
+    </p>
+    <div class="markdown-body">{{ row.reason_md|markdown_escaped }}</div>
+    {% if row.unarchived_at %}<div class="markdown-body"><em>{% translate "Unarchive reason" %}:</em> {{ row.unarchive_reason_md|markdown_escaped }}</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
