@@ -68,3 +68,13 @@ class ProjectArchiveSettingsForm(forms.Form):
 class ProjectUnarchiveForm(forms.Form):
     reason_md = forms.CharField(
         label=_("Reason (Markdown)"), max_length=REASON_MAX_LENGTH, widget=forms.Textarea(attrs={"rows": 3}))
+
+
+class ParticipantInformationMappingForm(forms.Form):
+    """One source label -> Document Version. An empty version removes the mapping."""
+    label = forms.CharField(max_length=100)
+    version = forms.ChoiceField(required=False)
+
+    def __init__(self, *args, version_choices=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["version"].choices = [("", _("Unmapped"))] + list(version_choices)

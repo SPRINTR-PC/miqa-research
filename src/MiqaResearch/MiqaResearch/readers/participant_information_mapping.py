@@ -6,6 +6,7 @@ from uuid import UUID
 
 from django.db.models import Count, F, Q
 
+from contract.constants.project_document import PROJECT_DOCUMENT_KIND_PARTICIPANT_INFORMATION
 from helpers.participant_information_label import normalise_participant_information_label
 from MiqaResearch.data.models import (
     ParticipantConsent,
@@ -66,3 +67,12 @@ async def list_source_labels(project: ResearchProject) -> list[SourceLabelRow]:
             label=label, consent_count=counts.get(label, 0), mapped_version=mappings.get(label),
             date_mismatch_count=mismatches.get(label, 0))
         for label in sorted(set(counts) | set(mappings))]
+
+
+async def list_mappable_versions(project: ResearchProject) -> list[ProjectDocumentVersion]:
+    """Participant-information Document Versions of the project, the picker choices (document label, newest version
+    first). Deprecated ones stay listed: a past consent may still map to one."""
+    return [
+        version async for version in ProjectDocumentVersion.objects
+        .filter(document__project=project, document__kind=PROJECT_DOCUMENT_KIND_PARTICIPANT_INFORMATION)
+        .select_related("document").order_by("document__label", "-number")]

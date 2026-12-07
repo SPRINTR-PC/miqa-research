@@ -25,6 +25,7 @@ from MiqaResearch.interfaces.http.forms.project_settings import (
 from MiqaResearch.readers.project_archive import get_archive_history, get_custodian_candidates, get_open_archive
 from MiqaResearch.readers.project_settings import get_project_pis
 
+from .consent_linking_context import consent_linking_context
 from .htmx_auth import htmx_login_required
 from .project import get_user_settings_project_or_404
 from .project_document_context import documents_section_context, get_visible_document_or_none
@@ -44,7 +45,7 @@ _SECTIONS = {
     SECTION_GENERAL: (_("General"), "pencil", "01_dashboard/_panel_project_settings_general.html"),
     SECTION_ARCHIVE: (_("Archive"), "folder-kanban", "01_dashboard/_panel_project_settings_archive.html"),
     SECTION_DOCUMENTS: (_("Documents"), "scroll-text", "01_dashboard/_panel_project_settings_documents.html"),
-    SECTION_CONSENT: (_("Consent linking"), "shield-check", "01_dashboard/_panel_project_settings_stub.html"),
+    SECTION_CONSENT: (_("Consent linking"), "shield-check", "01_dashboard/_panel_project_settings_consent.html"),
     SECTION_USERS: (_("Users & Roles"), "users", "01_dashboard/_panel_project_settings_users.html"),
     SECTION_GOALS: (_("Goals"), "target", "01_dashboard/_panel_project_settings_goals.html"),
 }
@@ -67,7 +68,7 @@ def _label(key, name, project):
 
 async def _section_context(
         project, section, permissions, *, request=None, general_form=None, general_saved=False, archive_form=None,
-        unarchive_form=None, archive_settings_form=None, archive_error=None) -> dict:
+        unarchive_form=None, archive_settings_form=None, archive_error=None, consent_error=None) -> dict:
     _name, _icon, panel = _SECTIONS[section]
     context = {
         "settings_section": section,
@@ -104,6 +105,8 @@ async def _section_context(
         context["general_form"] = general_form or ProjectGeneralForm(
             initial={"name": project.name, "description": project.description})
         context["general_saved"] = general_saved
+    if section == SECTION_CONSENT:
+        context |= await consent_linking_context(project, consent_error=consent_error)
     if section == SECTION_DOCUMENTS:
         user = await request.auser()
         selected = None
