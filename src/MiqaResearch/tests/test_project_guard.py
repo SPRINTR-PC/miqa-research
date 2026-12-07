@@ -4,6 +4,7 @@ import ast
 import importlib
 import inspect
 import pkgutil
+from datetime import date
 
 import pytest
 from asgiref.sync import async_to_sync
@@ -287,7 +288,34 @@ def _case_unlink_key(project, user, tmp_path):
     return lambda: participant_key_admin.unlink_key(user=user, key_id=key.pk, reason="fix")
 
 
+def _pi_version(project, user):
+    from MiqaResearch.actions.project_documents import add_document_version
+    document = run(create_project_document, project=project, user=user, request=None,
+                   kind="participant_information", label="PIS")
+    return run(add_document_version, document=document, user=user, request=None,
+               valid_from=date(2026, 1, 1), body_md="t")
+
+
+def _case_set_pi_mapping(project, user, tmp_path):
+    from MiqaResearch.actions import participant_information_mapping as mapping_actions
+    version = _pi_version(project, user)
+    return lambda: run(mapping_actions.set_participant_information_mapping, project=project, user=user,
+                       request=None, source_label="v1", document_version=version)
+
+
+def _case_remove_pi_mapping(project, user, tmp_path):
+    from MiqaResearch.actions import participant_information_mapping as mapping_actions
+    from MiqaResearch.data.models import ParticipantInformationMapping
+    version = _pi_version(project, user)
+    mapping = ParticipantInformationMapping.objects.create(
+        project=project, source_label="v1", document_version=version, created_by=user, updated_by=user)
+    return lambda: run(mapping_actions.remove_participant_information_mapping, mapping=mapping, user=user,
+                       request=None)
+
+
 GUARDED_CASES = {
+    "participant_information_mapping.set_participant_information_mapping": _case_set_pi_mapping,
+    "participant_information_mapping.remove_participant_information_mapping": _case_remove_pi_mapping,
     "scripts.create_custom_script": _case_create_custom_script,
     "scripts.customize_native_script": _case_customize_native,
     "scripts.update_custom_script": _case_update_custom_script,
@@ -478,6 +506,8 @@ EXEMPT = {
         name: "ETL loader / storage helper" for name in (
             "sha256_of_stream", "store_file_bytes", "replace_file_bytes", "discard_file", "verify_stored_bytes")},
     "etl._hashing": {"sha256_of_upload": "pure"},
+    "participant_information_mapping": {
+        "recompute_consent_links": "derived link, recomputed at every ETL load and by the bulk job (#460)"},
     "etl.audit": {"record_etl_event": "AuditLog writes are never frozen"},
     "etl.native_scripts": {"sync_native_etl_scripts": "platform maintenance"},
     "etl.scripts": {"delete_archived_script": "deletion action, superuser only (ADR 0037)"},
