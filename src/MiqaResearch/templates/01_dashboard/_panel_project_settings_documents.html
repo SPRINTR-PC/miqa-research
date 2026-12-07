@@ -1,5 +1,6 @@
-{% load markdown_safe %}
+{% load markdown_safe manuals %}
 {% get_current_language as LANGUAGE_CODE %}
+<div class="flex justify-end">{% manual_link "user" "app-settings-documents" %}</div>
 <div class="rounded-lg border bg-card text-card-foreground shadow-sm">
   {% if document_rows %}
     <table class="w-full text-sm" id="project-documents-table">

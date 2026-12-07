@@ -1,5 +1,6 @@
-{% load markdown_safe %}
+{% load markdown_safe manuals %}
 {% get_current_language as LANGUAGE_CODE %}
+<div class="flex justify-end">{% manual_link "user" "app-settings-archive" %}{% manual_link "technical" "app-settings-freeze" %}</div>
 {% if archive_error %}<p class="etl-form-error" role="alert">{{ archive_error }}</p>{% endif %}
 {% if project.is_archived %}
 {% if custodian_deactivated %}<p class="etl-form-error" role="alert">{% translate "The Archive Custodian is deactivated. Assign a new Custodian." %}</p>{% endif %}

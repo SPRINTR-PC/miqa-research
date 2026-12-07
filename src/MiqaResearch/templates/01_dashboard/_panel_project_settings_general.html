@@ -1,4 +1,6 @@
+{% load manuals %}
 {% get_current_language as LANGUAGE_CODE %}
+<div class="flex justify-end">{% manual_link "user" "app-settings-general" %}</div>
 <div class="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
   <form method="post" hx-post="{% url 'dashboard_tab_project_settings_general_update' project.id %}" hx-target="#project-settings-section-panel" hx-swap="innerHTML">
     {% csrf_token %}
