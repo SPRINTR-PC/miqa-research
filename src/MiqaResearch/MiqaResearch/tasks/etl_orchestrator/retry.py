@@ -15,8 +15,10 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from contract.constants.etl import ETL_JOB_STATUS_FAILED
+from MiqaResearch.actions.project_deactivators import PROJECT_ARCHIVED_REASON
 from MiqaResearch.data.models import EtlJob, EtlJobInput
 from MiqaResearch.etl_sandbox import SandboxInputTooLarge, UnknownSandboxImage
+from MiqaResearch.readers.project_archive import is_project_archived_sync
 
 _NON_RETRYABLE_EXCEPTIONS = (UnknownSandboxImage, SandboxInputTooLarge)
 
@@ -42,6 +44,9 @@ def retry_infra_failure(job: EtlJob, *, reason: str) -> EtlJob | None:
     from django.conf import settings
 
     fail_job(job, reason=reason)
+    if is_project_archived_sync(job.binding.project_id):
+        fail_job(job, reason=f"{PROJECT_ARCHIVED_REASON}: not retried")
+        return None
     if job.attempt >= settings.ETL_JOB_MAX_AUTO_RETRIES:
         return None
     return _create_retry(job)

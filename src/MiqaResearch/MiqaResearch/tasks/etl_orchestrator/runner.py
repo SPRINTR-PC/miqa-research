@@ -30,6 +30,8 @@ from contract.constants.etl import (
     ETL_JOB_STATUS_RUNNING,
     ETL_JOB_STATUS_SUCCEEDED,
 )
+from MiqaResearch.actions.project_deactivators import PROJECT_ARCHIVED_REASON
+from MiqaResearch.actions.project_guard import ProjectArchived, require_project_writable_sync
 from MiqaResearch.data.models import EtlJob
 from MiqaResearch.etl_datatypes import EtlDatatypeError, JobInputs, load_jsonl
 from MiqaResearch.etl_sandbox import (
@@ -52,6 +54,12 @@ def run_job(job_id: str) -> EtlJob:
     job = EtlJob.objects.select_related("binding__project", "script_version__script").get(pk=job_id)
     if job.status != ETL_JOB_STATUS_PENDING:
         # Already running/finished -- a retried task dispatch, or a duplicate enqueue. No-op.
+        return job
+
+    try:
+        require_project_writable_sync(job.binding.project_id)
+    except ProjectArchived:
+        retry.fail_job(job, reason=f"{PROJECT_ARCHIVED_REASON}: job not run")
         return job
 
     job.status = ETL_JOB_STATUS_RUNNING
@@ -156,6 +164,9 @@ def _finalize(job: EtlJob, result, inputs: JobInputs | None = None) -> EtlJob:
     if result.exit_code == contract.EXIT_SUCCESS:
         try:
             load_result = _load_result(job, result.result_jsonl, inputs)
+        except ProjectArchived:
+            job.status = ETL_JOB_STATUS_FAILED
+            job.log = (job.log + f"\n[orchestrator] {PROJECT_ARCHIVED_REASON}: nothing loaded").strip()
         except EtlDatatypeError as exc:
             job.status = ETL_JOB_STATUS_FAILED
             job.log = (job.log + f"\n[orchestrator] loader rejected the result: {exc}").strip()

@@ -101,6 +101,18 @@ async def update_pipeline_binding(
     return binding
 
 
+async def set_pipeline_binding_active(*, project, user, request, binding, active: bool) -> PipelineBinding:
+    """Enable or disable polling for a Binding. Blocked while the project is archived: after an unarchive the
+    Bindings stay inactive until someone re-enables them here (ADR 0037)."""
+    await require_project_writable(project)
+    binding.active = active
+    await binding.asave(update_fields=["active", "updated_at"])
+    await record_etl_event(
+        EVENT_TYPE_ETL_BINDING_UPDATED, user=user, request=request, project=project,
+        metadata={"etl_pipeline_binding_id": str(binding.id), "active": active})
+    return binding
+
+
 async def _usable_script_version(project, script_version_id) -> EtlScriptVersion:
     try:
         script_version = await EtlScriptVersion.objects.select_related("script").aget(id=script_version_id)

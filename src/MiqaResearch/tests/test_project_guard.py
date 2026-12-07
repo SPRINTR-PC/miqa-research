@@ -190,6 +190,12 @@ def _case_update_binding(project, user, tmp_path):
         grouping_mode=binding.grouping_mode, raw_retention="move")
 
 
+def _case_set_binding_active(project, user, tmp_path):
+    binding = _binding(project)
+    return lambda: run(
+        bindings.set_pipeline_binding_active, project=project, user=user, request=None, binding=binding, active=True)
+
+
 def _case_etl_settings(project, user, tmp_path):
     return lambda: run(etl_settings.update_etl_project_settings, project=project, user=user, request=None)
 
@@ -323,6 +329,7 @@ GUARDED_CASES = {
     "scripts.archive_custom_script": _case_archive_custom_script,
     "bindings.create_pipeline_binding": _case_create_binding,
     "bindings.update_pipeline_binding": _case_update_binding,
+    "bindings.set_pipeline_binding_active": _case_set_binding_active,
     "settings.update_etl_project_settings": _case_etl_settings,
     "jobs.retry_failed_job": _case_retry_job,
     "sources.create_source_location": _case_create_location,
@@ -524,7 +531,11 @@ EXEMPT = {
     "project_data_deletion": {
         "request_project_data_deletion": "deletion action, Custodian or Superuser on an archived project (ADR 0038)",
         "run_project_data_deletion": "deletion run: deletes the frozen project's data (ADR 0038)"},
-    "project_archive": {"archive_project": "archive action", "unarchive_project": "unarchive action", "update_archive_settings": "custodian/date/flag stay editable while archived"},
+    "project_archive": {
+        "archive_project": "archive action", "unarchive_project": "unarchive action",
+        "update_archive_settings": "Custodian, date and monitor flag stay editable while archived (ADR 0037)"},
+    "project_deactivators": {
+        "deactivate_etl_bindings": "runs inside the archive action", "run_project_deactivators": "archive action"},
     "project_documents": {
         name: "Project Document actions are records-keeping" for name in (
             "create_project_document", "add_document_version", "deprecate_document_version",
