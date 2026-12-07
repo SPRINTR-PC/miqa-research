@@ -11,6 +11,7 @@ from .etl import (
     EtlStorageAdmin,
     PipelineBindingAdmin,
 )
+from .project_documents import ProjectDocumentAdmin, ProjectDocumentVersionAdmin
 from .research_project import (
     ResearchProjectAdmin,
     ResearchProjectClinicMapAdmin,
