@@ -683,6 +683,61 @@ A user flagged as staff of the MIQA Research installation, independent of any
 Research Project role. Not necessarily a Superuser.
 _Avoid_: admin, operator
 
+### Project Settings
+The dashboard tab where a Research Project's general settings, Archive, Project
+Documents, users and roles, and goals are managed. Visible and editable only by
+the project's Principal Investigator and Project Admin, Staff Users and
+Superusers.
+
+### Archived Project
+A Research Project that has been closed out, with a free-text (Markdown) reason.
+Archiving is done by a Principal Investigator, Project Admin, Superuser or Staff
+User. It records an Archive Custodian, an optional Deletion Eligible Date and
+whether the project's data may appear in the general monitor view, and it
+deactivates the project's ETL Pipeline Bindings.
+Unarchiving does not re-enable them; Bindings are re-enabled by hand. Files
+keep arriving in the source buckets while the project is archived and pile up
+unprocessed (nothing blocks them); after re-enabling, the next poll queues them.
+
+### Archive Custodian
+The user responsible for an Archived Project. Required; named when archiving,
+and must hold a role on the project. While Custodian, sees the project's
+Project Settings for the custodian actions only. May delete the project's data
+once permitted, as may a Superuser. Only the PI, Project Admin, Staff Users and
+Superusers may change the Custodian.
+
+### Deletion Eligible Date
+The date from which an Archived Project's data may be deleted. Empty means no
+deletion is desired.
+
+### Project Data Deletion
+The irreversible removal of an Archived Project's data, by its Archive Custodian
+or a Superuser, once the Deletion Eligible Date has been reached. All-or-nothing
+for the project. The Research Project itself survives, with its roles, sites,
+Project Documents, archive records and audit log, shown as "data deleted". An
+emptied project cannot be unarchived.
+
+### Participant Information Mapping
+A per-project rule that maps a source's participant-information label (the text
+a source system sends with a consent) to one participant information sheet
+Document Version. A consent's linked version always follows the mapping of its
+current label; an unmapped label links nothing. Managed in Project Settings.
+
+### Project Document
+A named, labelled record attached to a Research Project (an ethics approval, a
+participant information sheet, or a custom document), kept as a series of
+Document Versions. Never hard-deleted by users; only Superusers may remove one.
+
+### Document Version
+One edition of a Project Document: an uploaded file of any type or a Markdown
+text, with a valid-from date, an optional reference number, who uploaded it and
+when, and an optional deprecation timestamp. Immutable once uploaded; a
+correction is a new version. The version in force on a date is the latest
+valid-from on or before it that is not yet deprecated. A deprecated version
+stays on record and cannot be restored. A participant information sheet version
+is linked to Participant Consents through a Participant Information Mapping. Versions of a
+participant information sheet may be linked to Participant Consents.
+
 ## Decisions (ADRs)
 
 | ADR | Title | Status |
@@ -723,6 +778,8 @@ _Avoid_: admin, operator
 | 0034 | ETL Source Locations named inside staff-managed Location Grants | Accepted |
 | 0035 | Dicom Studies hang off a Participant Key, not directly off a Study Participant | Proposed |
 | 0036 | DICOM ingestion runs as an ETL Datatype, not a standalone task | Proposed |
+| 0037 | Archived Project freeze: action-layer guard with documented exemptions | Proposed |
+| 0038 | Project data deletion keeps the project shell, documents and audit trail | Proposed |
 
 ### ADR 0036 — DICOM ingestion runs as an ETL Datatype, not a standalone task
 
@@ -1473,3 +1530,51 @@ simultaneously.
   as a standalone login method (not just as a second factor after password).
 - This preserves the existing login page template structure while adding
   conditional rendering based on the active authentication modes.
+
+### ADR 0037 — Archived Project freeze: action-layer guard with documented exemptions
+
+**Context**: An Archived Project must stop changing, but project writes reach the
+database by four routes (dashboard views, Ninja APIs, Celery/ETL tasks, admin and
+commands) and most models reach their project through several foreign keys.
+Model signals miss `bulk_create` and `.update()`. See research #426.
+
+**Decision**: `require_project_writable(project)` at the top of every
+project-scoped action raises `ProjectArchived`, plus guards in the ETL
+`load_jsonl`, `run_job` and `poll_binding`. A contract test enumerates action
+modules so none forgets it. Archiving deactivates Pipeline Bindings, cancels
+pending Jobs and lets running Jobs fail at load. Machine clients bound to the
+project are rejected at auth time (no stored state, so unarchive re-enables them).
+Exempt: AuditLog writes, archive, unarchive, custodian and deletion actions,
+`revoke_client`, project-role edits, derived summaries, ETL housekeeping,
+in-flight raw-bucket cleanup, Project Document actions (records-keeping), the
+unbound consent-upsert client, and operator
+paths (Django admin, management commands, maintenance tasks). Archive calls a
+list of project deactivators; ETL Bindings are the first.
+
+**Consequences**:
+- A new action that forgets the guard is caught by the contract test, not at runtime.
+- Files sent by SFTP or DICOM receive pile up in the bucket while archived.
+- Consent revocations stay recordable through the consent API.
+- Admin and commands can still change an Archived Project; staff are trusted.
+
+### ADR 0038 — Project data deletion keeps the project shell, documents and audit trail
+
+**Context**: Archived Projects may have their data deleted (Archive Custodian or
+Superuser, after the Deletion Eligible Date). Most data tables have `PROTECT`
+keys to the project, Project Documents are never hard-deleted by users, and the
+audit log must outlive the data it describes.
+
+**Decision**: Deleting a project's data removes participants, keys, consents,
+measurements, visits, DICOM rows and blobs (with Annotations and
+Segmentations), PROMs, tabular data, ETL Jobs and platform-held raw copies, API
+Client bindings and the pseudonymisation salt. The Research Project row, roles,
+Sites, goal definitions, ETL configuration, Project Documents, `ProjectArchive`
+rows and the audit log stay. It is all-or-nothing, runs as a resumable
+background job, and is recorded in an append-only `ProjectDataDeletion` row
+(note, counts, status). A NULL Deletion Eligible Date blocks everyone,
+Superusers included.
+
+**Consequences**:
+- An emptied project cannot be unarchived once deletion starts.
+- Files in external source buckets and backups are not touched.
+- Per-participant erasure needs its own design.

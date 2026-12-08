@@ -1,0 +1,52 @@
+{% load manuals %}
+{% get_current_language as LANGUAGE_CODE %}
+<div class="flex justify-end">{% manual_link "user" "app-settings-consent" %}</div>
+<div class="rounded-lg border bg-card text-card-foreground shadow-sm p-6 space-y-3">
+  <p class="font-medium">{{ settings_section_label }}</p>
+  <p class="text-sm text-muted-foreground">{% translate "Map each participant information label used by the source system to a participant information version. Every consent with that label is then linked to the version." %}</p>
+  {% if consent_linking_read_only %}
+    <p class="text-sm" id="consent-linking-read-only">{% translate "This project is archived: consent linking is read-only." %}</p>
+  {% endif %}
+  {% if consent_linking_error %}<p class="etl-form-error">{{ consent_linking_error }}</p>{% endif %}
+  {% if source_label_rows %}
+    <table class="w-full text-sm" id="consent-linking-table">
+      <thead>
+        <tr class="text-left text-muted-foreground">
+          <th class="p-3">{% translate "Source label" %}</th>
+          <th class="p-3">{% translate "Consents" %}</th>
+          <th class="p-3">{% translate "Linked version" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in source_label_rows %}
+        <tr>
+          <td class="p-3">
+            {{ row.label }}
+            {% if row.unmapped %}<span class="text-sm font-medium">[{% translate "Unmapped" %}]</span>{% endif %}
+          </td>
+          <td class="p-3">{{ row.consent_count }}</td>
+          <td class="p-3">
+            <form method="post" hx-post="{% url 'dashboard_tab_project_settings_consent_mapping' project.id %}"
+              hx-target="#project-settings-section-panel" hx-swap="innerHTML" class="flex gap-2 items-center">
+              {% csrf_token %}
+              <input type="hidden" name="label" value="{{ row.label }}">
+              <select name="version" aria-label="{% translate 'Participant information version' %}"{% if consent_linking_read_only %} disabled{% endif %}>
+                <option value="">{% translate "Unmapped" %}</option>
+                {% for version in mappable_versions %}
+                  <option value="{{ version.id }}"{% if row.mapped_version and row.mapped_version.id == version.id %} selected{% endif %}>{{ version.document.label }} v{{ version.number }} ({% translate "valid from" %} {{ version.valid_from|date:"Y-m-d" }}){% if version.deprecated_at %} [{% translate "Deprecated" %}]{% endif %}</option>
+                {% endfor %}
+              </select>
+              <button class="btn" type="submit"{% if consent_linking_read_only %} disabled{% endif %}>{% translate "Save" %}</button>
+            </form>
+            {% if row.date_mismatch_count %}
+              <p class="text-sm text-muted-foreground">{% blocktranslate count n=row.date_mismatch_count %}Warning: {{ n }} consent was signed outside the version's validity period.{% plural %}Warning: {{ n }} consents were signed outside the version's validity period.{% endblocktranslate %}</p>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="text-center text-muted-foreground py-8">{% translate "No participant information labels yet" %}</p>
+  {% endif %}
+</div>

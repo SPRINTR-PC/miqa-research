@@ -306,6 +306,16 @@ async def get_consent_table_data_for_project(
         DataTableColumn(
             "consent_type__label", gettext("Consent Type"), "string", sortable=True, filter=text
         ),
+        # The linked Participant Information Document Version (#461): visible to everyone who may see the consent.
+        DataTableColumn(
+            "participant_information_document_version__document__label", gettext("Linked version"), "string",
+            sortable=True, filter=text),
+        DataTableColumn(
+            "participant_information_document_version__number", gettext("Linked version no."), "number",
+            sortable=True),
+        DataTableColumn(
+            "participant_information_document_version__valid_from", gettext("Linked version valid from"), "date",
+            sortable=True),
         DataTableColumn("source", gettext("Source"), "string", sortable=True, filter=text),
     ]
 

@@ -20,6 +20,7 @@ from contract.constants.audit_log import (
     EVENT_TYPE_ETL_SCRIPT_VERSION_CREATED,
 )
 from contract.constants.etl import ETL_SCRIPT_ORIGIN_CUSTOM, ETL_SCRIPT_ORIGIN_NATIVE
+from MiqaResearch.actions.project_guard import require_project_writable
 from MiqaResearch.data.models import EtlJob, EtlScript, EtlScriptVersion, PipelineBinding, ResearchProject
 from MiqaResearch.etl_sandbox.images import image_key_for_script_filename
 
@@ -37,6 +38,7 @@ def _require_manageable_custom_script(script: EtlScript, project: ResearchProjec
 
 async def create_custom_script(
         *, project, user, request, name, description, datatype_name, source, config_schema=None) -> EtlScript:
+    await require_project_writable(project)
     script = await EtlScript.objects.acreate(
         name=name, description=description, origin=ETL_SCRIPT_ORIGIN_CUSTOM, project=project,
         datatype_name=datatype_name)
@@ -53,6 +55,7 @@ async def customize_native_script(*, project, user, request, native_script) -> E
     """#226: a project's "override" of a native Script -- a new project-owned custom Script whose
     version 1 is a copy of the native Script's latest Version. The native Script itself is never
     changed; the copy is then edited like any other custom Script."""
+    await require_project_writable(project)
     if native_script.origin != ETL_SCRIPT_ORIGIN_NATIVE or native_script.archived_at is not None:
         raise EtlScriptStateError("Only an active native Script can be customized.")
     latest = await native_script.versions.order_by("-version").afirst()
@@ -81,6 +84,7 @@ def _read_source(version: EtlScriptVersion) -> bytes:
 
 
 async def update_custom_script(*, project, user, request, script, name, description, datatype_name="") -> EtlScript:
+    await require_project_writable(project)
     _require_manageable_custom_script(script, project)
     script.name = name
     script.description = description
@@ -96,6 +100,7 @@ async def update_custom_script(*, project, user, request, script, name, descript
 
 
 async def create_script_version(*, project, user, request, script, source, config_schema=None) -> EtlScriptVersion:
+    await require_project_writable(project)
     _require_manageable_custom_script(script, project)
     latest = await script.versions.aaggregate(latest_version=Max("version"))
     next_version = (latest["latest_version"] or 0) + 1
@@ -109,6 +114,7 @@ async def create_script_version(*, project, user, request, script, source, confi
 
 
 async def archive_custom_script(*, project, user, request, script) -> EtlScript:
+    await require_project_writable(project)
     _require_manageable_custom_script(script, project)
     script.archived_at = timezone.now()
     await script.asave(update_fields=["archived_at", "updated_at"])

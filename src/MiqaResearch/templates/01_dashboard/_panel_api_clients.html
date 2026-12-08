@@ -23,7 +23,7 @@
           {% for error in field.errors %}<p class="etl-form-error">{{ error }}</p>{% endfor %}
         </label>
       {% endfor %}
-      <button class="btn" type="submit">{% translate "Issue client" %}</button>
+      <button {% if project.is_archived %}disabled {% endif %}class="btn" type="submit">{% translate "Issue client" %}</button>
     </form>
   </details>
 
@@ -46,13 +46,13 @@
                   {% for field in binding.update_form %}
                     <label class="etl-field"><span>{{ field.label }}</span>{{ field }}</label>
                   {% endfor %}
-                  <button class="btn" type="submit">{% translate "Save" %}</button>
+                  <button {% if project.is_archived %}disabled {% endif %}class="btn" type="submit">{% translate "Save" %}</button>
                 </form>
               </details>
               <form method="post" hx-post="{% url 'dashboard_tab_api_client_rotate' project.id binding.id %}" hx-target="#dashboard-tab-panel" hx-swap="innerHTML"
                 hx-confirm="{% translate 'Rotate the secret? The current secret and its tokens stop working at once.' %}">
                 {% csrf_token %}
-                <button class="btn" type="submit">{% translate "Rotate secret" %}</button>
+                <button {% if project.is_archived %}disabled {% endif %}class="btn" type="submit">{% translate "Rotate secret" %}</button>
               </form>
               <form method="post" hx-post="{% url 'dashboard_tab_api_client_revoke' project.id binding.id %}" hx-target="#dashboard-tab-panel" hx-swap="innerHTML"
                 hx-confirm="{% translate 'Revoke this client? It is deleted and its tokens stop working at once.' %}">

@@ -11,6 +11,7 @@ from django.db import IntegrityError, transaction
 
 from contract.constants.audit_log import EVENT_TYPE_ETL_JOB_MANUAL_RETRY
 from contract.constants.etl import ETL_JOB_STATUS_FAILED
+from MiqaResearch.actions.project_guard import require_project_writable
 from MiqaResearch.data.models import EtlJob, EtlJobInput
 
 from .audit import record_etl_event
@@ -20,6 +21,7 @@ _ACTIVE_JOB_MESSAGE = "This binding already has a job pending or running; retry 
 
 
 async def retry_failed_job(*, project, user, request, job: EtlJob) -> EtlJob:
+    await require_project_writable(project)
     if job.status != ETL_JOB_STATUS_FAILED:
         raise EtlJobStateError("Only a failed job can be retried.")
 

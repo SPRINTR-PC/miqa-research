@@ -3,8 +3,8 @@ revision = 5
 requires-python = ">=3.14"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
-    "python_full_version < '3.15' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.15' and platform_python_implementation == 'PyPy'",
+    "python_full_version < '3.15' and platform_python_implementation != 'PyPy'",
     "python_full_version < '3.15' and platform_python_implementation == 'PyPy'",
 ]
 
@@ -1709,6 +1709,7 @@ dependencies = [
     { name = "hvac" },
     { name = "jsonschema" },
     { name = "kubernetes" },
+    { name = "markdown" },
     { name = "numpy" },
     { name = "opentelemetry-exporter-otlp-proto-http" },
     { name = "opentelemetry-sdk" },
@@ -1725,7 +1726,6 @@ dev = [
     { name = "django" },
     { name = "django-sphinx-view" },
     { name = "hypothesis" },
-    { name = "markdown" },
     { name = "moto", extra = ["s3"] },
     { name = "myst-parser" },
     { name = "pytest" },
@@ -1788,6 +1788,7 @@ requires-dist = [
     { name = "hvac" },
     { name = "jsonschema", specifier = ">=4.26.0" },
     { name = "kubernetes", specifier = ">=37.0.3" },
+    { name = "markdown", specifier = ">=3.10.2" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "opentelemetry-exporter-otlp-proto-http", specifier = ">=1.45.3" },
     { name = "opentelemetry-sdk", specifier = ">=1.45.3" },
@@ -1804,7 +1805,6 @@ dev = [
     { name = "django", specifier = "==6.0.*" },
     { name = "django-sphinx-view", specifier = "==26.*" },
     { name = "hypothesis" },
-    { name = "markdown", specifier = ">=3.10.2" },
     { name = "moto", extras = ["s3"], specifier = ">=5.0.0" },
     { name = "myst-parser" },
     { name = "pytest", specifier = ">=9.0.3" },

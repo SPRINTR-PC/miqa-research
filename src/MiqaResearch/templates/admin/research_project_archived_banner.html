@@ -1,0 +1,4 @@
+{% load i18n %}
+{% if project_archived %}
+<div id="admin-archived-banner" class="rounded-md border p-3 mb-4 text-sm">{% translate "This project is archived: it is read-only in the application. Changes made here are not blocked." %}</div>
+{% endif %}

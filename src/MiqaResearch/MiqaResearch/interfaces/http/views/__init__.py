@@ -71,8 +71,27 @@ from .dashboard.etl import (
 from .dashboard.etl import (
     etl_storage_browse as dashboard_tab_etl_storage_browse,
 )
+from .dashboard.consent_linking import project_settings_consent_mapping as dashboard_tab_project_settings_consent_mapping
+from .dashboard.documents_tab import documents_tab as dashboard_tab_documents
 from .dashboard.index import index as dashboard_index
 from .dashboard.project import project as dashboard_project
+from .dashboard.project_documents import project_document_create as dashboard_tab_project_document_create
+from .dashboard.project_documents import project_document_deprecate as dashboard_tab_project_document_deprecate
+from .dashboard.project_documents import project_document_detail as dashboard_tab_project_document_detail
+from .dashboard.project_documents import project_document_version_download
+from .dashboard.project_settings import project_settings as dashboard_tab_project_settings
+from .dashboard.project_settings import project_settings_archive as dashboard_tab_project_settings_archive
+from .dashboard.project_settings import (
+    project_settings_archive_settings as dashboard_tab_project_settings_archive_settings,
+)
+from .dashboard.project_settings import project_settings_content as dashboard_tab_project_settings_content
+from .dashboard.project_settings import (
+    project_settings_data_deletion as dashboard_tab_project_settings_data_deletion,
+)
+from .dashboard.project_settings import (
+    project_settings_general_update as dashboard_tab_project_settings_general_update,
+)
+from .dashboard.project_settings import project_settings_unarchive as dashboard_tab_project_settings_unarchive
 from .dashboard.tabs import consent_statistics as dashboard_tab_consent_statistics
 from .dashboard.tabs import consent_statistics_content as dashboard_tab_consent_statistics_content
 from .dashboard.tabs import etl_pipelines as dashboard_tab_etl_pipelines

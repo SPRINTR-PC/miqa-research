@@ -1,0 +1,9 @@
+{% get_current_language as LANGUAGE_CODE %}
+<nav id="project-settings-sidebar" class="etl-sidebar"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% for key, label, icon in settings_sections %}
+  <a class="etl-sidebar-link{% if settings_section == key %} active{% endif %}" aria-current="{% if settings_section == key %}page{% else %}false{% endif %}"
+    href="{% url 'dashboard_tab_project_settings_content' project.id %}?section={{ key }}"
+    hx-get="{% url 'dashboard_tab_project_settings_content' project.id %}?section={{ key }}" hx-target="#project-settings-section-panel" hx-swap="innerHTML" hx-push-url="true" hx-sync="#dashboard-tab-panel:replace"
+    hx-indicator="#dashboard-tab-loading, #project-settings-section-panel">{% include 'components/icon.html' with icon_name=icon icon_classes='h-4 w-4 text-primary' %}{{ label }}</a>
+  {% endfor %}
+</nav>

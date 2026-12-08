@@ -1,0 +1,32 @@
+{% load manuals %}
+{% get_current_language as LANGUAGE_CODE %}
+<div class="flex justify-end">{% manual_link "user" "app-settings-general" %}</div>
+<div class="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
+  <form method="post" hx-post="{% url 'dashboard_tab_project_settings_general_update' project.id %}" hx-target="#project-settings-section-panel" hx-swap="innerHTML">
+    {% csrf_token %}
+    <label class="etl-field"><span>{{ general_form.name.label }}</span>{{ general_form.name }}
+      {% for error in general_form.name.errors %}<p class="etl-form-error">{{ error }}</p>{% endfor %}
+    </label>
+    <label class="etl-field"><span>{{ general_form.description.label }}</span>{{ general_form.description }}
+      {% for error in general_form.description.errors %}<p class="etl-form-error">{{ error }}</p>{% endfor %}
+    </label>
+    {% for error in general_form.non_field_errors %}<p class="etl-form-error">{{ error }}</p>{% endfor %}
+    {% if general_saved %}<p class="text-sm text-muted-foreground">{% translate "Saved." %}</p>{% endif %}
+    <button class="btn" type="submit">{% translate "Save" %}</button>
+  </form>
+</div>
+<div class="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
+  <p class="font-medium mb-2">{% translate "Principal Investigator(s)" %}</p>
+  {% if project_pis %}
+    <ul>
+      {% for pi in project_pis %}<li>{{ pi.get_full_name|default:pi.username }} ({{ pi.username }})</li>{% endfor %}
+    </ul>
+  {% else %}
+    <p class="text-sm text-muted-foreground">{% translate "No PI assigned." %}</p>
+  {% endif %}
+  <p class="text-sm text-muted-foreground">
+    {% translate "Read-only. Managed under" %}
+    <a class="underline" href="{% url 'dashboard_tab_project_settings_content' project.id %}?section=users"
+      hx-get="{% url 'dashboard_tab_project_settings_content' project.id %}?section=users" hx-target="#project-settings-section-panel" hx-swap="innerHTML" hx-push-url="true">{% translate "Users & Roles" %}</a>.
+  </p>
+</div>

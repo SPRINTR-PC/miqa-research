@@ -15,6 +15,7 @@ from MiqaResearch.actions.client_bindings import (
     rotate_client_secret,
     update_client,
 )
+from MiqaResearch.actions.project_guard import ProjectArchived
 from MiqaResearch.data.models import ClientBinding, Clinic
 from MiqaResearch.interfaces.http.forms.api_clients import ApiClientIssueForm, ApiClientUpdateForm
 from MiqaResearch.readers.client_bindings import get_project_client_bindings, user_can_manage_clients
@@ -86,7 +87,7 @@ async def api_client_issue(request, project_id):
         issued = await issue_client(
             project=project, user=await request.auser(), request=request, name=form.cleaned_data["name"],
             site=await _clinic_or_none(form.cleaned_data["clinic"]), dicom_raw=form.cleaned_data["dicom_raw"])
-    except ClientBindingError as error:
+    except (ClientBindingError, ProjectArchived) as error:
         return await _render_panel(request, project, issue_form=form, error=str(error))
     return await _render_panel(request, project, issued=issued)
 
@@ -110,7 +111,7 @@ async def api_client_update(request, project_id, binding_id):
         await update_client(
             binding=binding, user=await request.auser(), request=request,
             site=await _clinic_or_none(form.cleaned_data["clinic"]), dicom_raw=form.cleaned_data["dicom_raw"])
-    except ClientBindingError as error:
+    except (ClientBindingError, ProjectArchived) as error:
         return await _render_panel(request, project, error=str(error))
     return await _render_panel(request, project)
 
@@ -120,7 +121,10 @@ async def api_client_update(request, project_id, binding_id):
 async def api_client_rotate(request, project_id, binding_id):
     project = await _get_clients_project_or_404(request, project_id)
     binding = await _binding_or_404(project, binding_id)
-    issued = await rotate_client_secret(binding=binding, user=await request.auser(), request=request)
+    try:
+        issued = await rotate_client_secret(binding=binding, user=await request.auser(), request=request)
+    except ProjectArchived as error:
+        return await _render_panel(request, project, error=str(error))
     return await _render_panel(request, project, issued=issued)
 
 

@@ -38,6 +38,7 @@ from helpers.dicom_deidentification import deidentify
 from MiqaResearch.actions.dicom_ingest import frame_index, records
 from MiqaResearch.actions.dicom_ingest import storage as storage_stage
 from MiqaResearch.actions.dicom_ingest.metadata_dump import build_metadata_dump
+from MiqaResearch.actions.project_guard import require_project_writable_sync
 from MiqaResearch.actions.viewer_exceptions import NotAllowed, NotFound, ViewerActionError
 from MiqaResearch.data.models import AuditLog, DerivedObjectProvenance, DicomFile, DicomSeries
 from MiqaResearch.readers.annotation_permissions import ParticipantRights
@@ -105,6 +106,7 @@ def save_viewer_object(
         rights = ParticipantRights(user, project, participant)
         if not rights.can_author:
             raise NotAllowed("your roles don't allow saving Annotations or Segmentations for this participant")
+        require_project_writable_sync(project)
         frame_of_reference_uid = _shared_frame_of_reference(sources)
         blinding = ParticipantBlinding(user, project, participant, viewer_reveals(request))
         predecessor = _lock_head_to_supersede(supersedes, participant, kind, rights, blinding) if supersedes else None
@@ -165,6 +167,7 @@ def retire_object(*, user, object_id: UUID, request=None) -> DerivedObjectProven
         blinding = ParticipantBlinding(user, project, participant, viewer_reveals(request))
         if blinding.hides(provenance.author_id):
             raise NotFound()
+        require_project_writable_sync(project)
         if _has_successor(provenance):
             raise _stale(provenance.chain_id, blinding, ParticipantRights(user, project, participant))
         if provenance.retired:

@@ -1,0 +1,66 @@
+{% load markdown_safe manuals %}
+{% get_current_language as LANGUAGE_CODE %}
+<div class="flex justify-end">{% manual_link "user" "app-settings-documents" %}</div>
+<div class="rounded-lg border bg-card text-card-foreground shadow-sm">
+  {% if document_rows %}
+    <table class="w-full text-sm" id="project-documents-table">
+      <thead>
+        <tr class="text-left text-muted-foreground">
+          <th class="p-3">{% translate "Document" %}</th>
+          <th class="p-3">{% translate "Kind" %}</th>
+          <th class="p-3">{% translate "Version in force" %}</th>
+          <th class="p-3">{% translate "Visible to" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in document_rows %}
+        <tr class="cursor-pointer hover:bg-muted{% if selected_document and selected_document.id == row.document.id %} bg-muted{% endif %}"
+          hx-get="{% url 'dashboard_tab_project_document_detail' project.id row.document.id %}"
+          hx-target="#project-document-detail" hx-swap="innerHTML"
+          hx-push-url="{% url 'dashboard_tab_project_settings_content' project.id %}?section=documents&amp;document={{ row.document.id }}">
+          <td class="p-3">
+            <p class="font-medium">{{ row.document.label }}</p>
+            {% if row.document.description %}<p class="text-muted-foreground">{{ row.document.description }}</p>{% endif %}
+          </td>
+          <td class="p-3">{{ row.document.get_kind_display }}</td>
+          <td class="p-3">
+            {% if row.in_force %}
+              v{{ row.in_force.number }}, {% translate "valid from" %} {{ row.in_force.valid_from|date:"Y-m-d" }}{% if row.in_force.reference %} ({{ row.in_force.reference }}){% endif %}
+            {% else %}
+              <span class="text-muted-foreground">{% translate "None in force" %}</span>
+            {% endif %}
+          </td>
+          <td class="p-3">{% if row.visible_to %}{{ row.visible_to|join:", " }}{% else %}{% translate "All project members" %}{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="p-6 py-16 text-center text-muted-foreground space-y-2">
+      <p class="font-medium">{% translate "No documents yet" %}</p>
+    </div>
+  {% endif %}
+</div>
+
+<div id="project-document-detail" class="space-y-4">
+  {% include "01_dashboard/_panel_project_document_detail.html" %}
+</div>
+
+{% if documents_can_manage and document_form %}
+<div class="rounded-lg border bg-card text-card-foreground shadow-sm p-6" id="project-document-upload">
+  <p class="font-medium mb-2">{% translate "Create a document or upload a new version" %}</p>
+  <form method="post" enctype="multipart/form-data" hx-post="{% url 'dashboard_tab_project_document_create' project.id %}"
+    hx-encoding="multipart/form-data" hx-target="#project-settings-section-panel" hx-swap="innerHTML">
+    {% csrf_token %}
+    {% if documents_error %}<p class="etl-form-error">{{ documents_error }}</p>{% endif %}
+    {% for field in document_form %}
+      <label class="etl-field"><span>{{ field.label }}</span>{{ field }}
+        {% for error in field.errors %}<p class="etl-form-error">{{ error }}</p>{% endfor %}
+      </label>
+    {% endfor %}
+    {% for error in document_form.non_field_errors %}<p class="etl-form-error">{{ error }}</p>{% endfor %}
+    <p class="text-sm text-muted-foreground">{% translate "Provide either a file or Markdown text. Versions cannot be edited afterwards." %}</p>
+    <button class="btn" type="submit">{% translate "Upload" %}</button>
+  </form>
+</div>
+{% endif %}

@@ -48,6 +48,10 @@ class ParticipantConsent(models.Model):
                                      related_name="consents", related_query_name="consent",
                                      db_index=True)
     participant_information_version = models.CharField(max_length=100, blank=True, null=True)  # noqa: DJ001
+    participant_information_document_version = models.ForeignKey(
+        "ProjectDocumentVersion", on_delete=models.PROTECT, null=True, blank=True, related_name="consents",
+        help_text="Derived, never set directly: the mapping (ParticipantInformationMapping) of "
+                  "participant_information_version; null if unmapped.")
     source = models.CharField(max_length=200, blank=True, null=True, help_text="Source of the consent")  # noqa: DJ001
     extra_info = models.JSONField(blank=True, null=True, help_text="Extra information about the consent")
 

@@ -18,6 +18,7 @@ from contract.constants.etl import (
     PIPELINE_BINDING_GROUPING_FILE,
     default_raw_retention,
 )
+from MiqaResearch.actions.project_guard import require_project_writable
 from MiqaResearch.data.models import EtlScriptVersion, PipelineBinding
 from MiqaResearch.etl_config_schema import ConfigSchema
 
@@ -36,6 +37,7 @@ async def create_pipeline_binding(
         quiescence_seconds=None, config=None,
         timeout_seconds_override=None, memory_mb_override=None, cpu_millicores_override=None) -> PipelineBinding:
     # The Binding copies its Source Location's bucket/prefix (#268); those never change afterwards.
+    await require_project_writable(project)
     if source_location.project_id != project.id:
         raise EtlSourceLocationNotInProject("That Source Location belongs to another project.")
     source_bucket, source_prefix = source_location.bucket, source_location.prefix
@@ -68,6 +70,7 @@ async def update_pipeline_binding(
         *, project, user, request, binding, script_version_id, raw_bucket, raw_prefix,
         grouping_mode, raw_retention, quiescence_seconds=None, config=None,
         timeout_seconds_override=None, memory_mb_override=None, cpu_millicores_override=None) -> PipelineBinding:
+    await require_project_writable(project)
     script_version = await _usable_script_version(project, script_version_id)
     _require_config_fits(script_version, config or {})
 
@@ -95,6 +98,18 @@ async def update_pipeline_binding(
             "etl_pipeline_binding_id": str(binding.id),
             "raw_retention": binding.raw_retention, "raw_retention_previous": raw_retention_previous,
         })
+    return binding
+
+
+async def set_pipeline_binding_active(*, project, user, request, binding, active: bool) -> PipelineBinding:
+    """Enable or disable polling for a Binding. Blocked while the project is archived: after an unarchive the
+    Bindings stay inactive until someone re-enables them here (ADR 0037)."""
+    await require_project_writable(project)
+    binding.active = active
+    await binding.asave(update_fields=["active", "updated_at"])
+    await record_etl_event(
+        EVENT_TYPE_ETL_BINDING_UPDATED, user=user, request=request, project=project,
+        metadata={"etl_pipeline_binding_id": str(binding.id), "active": active})
     return binding
 
 

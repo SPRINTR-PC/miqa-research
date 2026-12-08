@@ -84,7 +84,8 @@ def _is_partial_request(request) -> bool:
 
 def _htmx_tab_response(
         request, panel_template, project, active_tab, active_subtab=None, extra_context: dict | None = None,
-        with_subtablist: bool = False, with_sidebar: bool = False):
+        with_subtablist: bool = False, with_sidebar: bool = False,
+        sidebar_template: str = '01_dashboard/_etl_sidebar.html'):
     """
     The panel for the swap target plus out-of-band tab lists, so the highlighted tab and sub tab always match the panel.
     `with_subtablist` is for swaps that replace only the sub tab's content, where the sub tab list is not in the target.
@@ -100,7 +101,7 @@ def _htmx_tab_response(
         if with_subtablist else ""
     )
     sidebar_html = (
-        render_to_string('01_dashboard/_etl_sidebar.html', context, request=request)
+        render_to_string(sidebar_template, context, request=request)
         if with_sidebar else ""
     )
     return HttpResponse(panel_html + tablist_html + subtablist_html + sidebar_html)
