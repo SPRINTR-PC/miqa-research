@@ -1,10 +1,64 @@
 (heading-deployment)=
 # Deployment requirements
 
-What the browser-facing edge and the static server must do for the DICOM viewer. The viewer
+How the container images are released, and what the browser-facing edge and the static server must do for the DICOM viewer. The viewer
 loads a series as one `/metadata` request plus one `/frames` request per image from the
 DICOMweb (WADO-RS) root `/api/v1/dicom`: a 500-slice CT is about 500 requests. The app itself
 needs no change for any of this.
+
+(heading-deployment-releases)=
+## Releasing the container images
+
+The **Release images** GitHub workflow (`.github/workflows/release-images.yml`) builds, tests and
+publishes four images to Docker Hub, for `amd64` and `arm64`, all under the same version:
+
+| Image | Runs |
+|---|---|
+| `bwkodex/miqa-research` | The web app and the Celery workers, except OCR |
+| `bwkodex/miqa-research-ocr` | The OCR worker |
+| `bwkodex/miqa-research-etl-sandbox-python` | Python ETL Scripts |
+| `bwkodex/miqa-research-etl-sandbox-r` | R ETL Scripts |
+
+To release, open **Actions > Release images > Run workflow**, pick the branch and the channel:
+
+| Channel | Branch | Version | GitHub Release |
+|---|---|---|---|
+| `stable` | `main` only | `YYYY.MM.MICRO`, for example `2026.12.0`. `MICRO` restarts at 0 each month. | Yes |
+| `beta` | Any | A preview of the next stable version, for example `2026.12.0-beta.1` | Yes, marked as a pre-release |
+
+The version is worked out from the git tags, so never choose one by hand. When the images have been
+built and tested, the run waits for a reviewer to approve publishing. It then pushes the images,
+signs them and tags the commit (`v2026.12.0`). If publishing fails halfway, use **Re-run failed jobs**: it reuses
+the same version.
+
+There is no `latest` tag. Deploy the web and OCR images at the same version. The release notes list
+every digest and a ready-made `MIRES_SANDBOX_IMAGE_ALLOWLIST` value (see
+[Sandbox images](#heading-etl-sandbox-images)).
+
+### Checking an image's signature
+
+Every image is signed with [cosign](https://docs.sigstore.dev/cosign/) "keyless": there is no
+signing key. The signature records that the image was published by the Release images workflow of
+this repository, and at which commit. To check an image before deploying it:
+
+```sh
+cosign verify docker.io/bwkodex/miqa-research:2026.12.0 \
+  --certificate-identity-regexp '^https://github.com/SPRINTR-PC/miqa-research/\.github/workflows/release-images\.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+It fails unless the image was signed by that workflow. To enforce this on Kubernetes, use an
+admission policy that runs the same check, such as Kyverno or the Sigstore policy-controller.
+
+### Who can publish
+
+Publishing runs in the GitHub environment `dockerhub-publish`, which is set up once under
+**Settings > Environments**:
+
+- **Required reviewers**: the people who may publish. Anyone with write access can start a run, but
+  nothing is pushed until a reviewer approves it.
+- **Environment secret** `DOCKERHUB_TOKEN`: a Docker Hub access token for `bwkodex` with read and
+  write access. Don't store it as a repository secret: any workflow on any branch could read it there.
 
 (heading-deployment-http2)=
 ## TLS and HTTP/2 at the edge
