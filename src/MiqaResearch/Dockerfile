@@ -1,5 +1,5 @@
 # Pinned uv (shared by the builder and docs stages)
-ARG UV_VERSION=0.13.4
+ARG UV_VERSION=0.13.16
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
 
 # Use a slim Python image
