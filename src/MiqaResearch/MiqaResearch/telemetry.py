@@ -11,8 +11,9 @@ def otlp_handler(endpoint: str, service_name: str) -> logging.Handler:
     """A logging handler exporting records in batches to the OTLP/HTTP logs `endpoint`."""
     # Imported here: settings imports this module, and OTel is only needed when enabled.
     from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
-    from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
-    from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
+    from opentelemetry.instrumentation.logging.handler import LoggingHandler  # left the SDK in 1.46
+    from opentelemetry.sdk.logs import LoggerProvider
+    from opentelemetry.sdk.logs.export import BatchLogRecordProcessor
     from opentelemetry.sdk.resources import SERVICE_NAME, Resource
 
     provider = LoggerProvider(resource=Resource.create({SERVICE_NAME: service_name}))
