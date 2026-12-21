@@ -54,8 +54,17 @@ def run_native_script(input_dir: Path, output_dir: Path, config: dict | None) ->
     return [json.loads(line) for line in text.split("\n") if line.strip()]
 
 
+def _fits(field_name: str, value: str) -> bool:
+    """Whether `value` fits its encrypted column once encrypted (a malformed file can carry any length)."""
+    field = StudyParticipant._meta.get_field(field_name)
+    return len(field.get_prep_value(value)) <= field.max_length
+
+
 def create_missing_participants(project, input_dir: Path) -> None:
-    """Create the Study Participant each file's PatientID names, when none matches yet (dev data only)."""
+    """Create the Study Participant each file's PatientID names, when none matches yet (dev data only).
+
+    A PatientID too long to store creates no participant (its rows then fail to resolve, a defined load
+    error); a PatientName too long to store is dropped."""
     for path in sorted(p for p in input_dir.rglob("*") if p.is_file()):
         try:
             ds = pydicom.dcmread(str(path), force=True, stop_before_pixels=True)
@@ -63,12 +72,13 @@ def create_missing_participants(project, input_dir: Path) -> None:
             continue
         raw = ds.get("PatientID")
         patient_id = format_person_source_value(str(raw)) if raw is not None else ""
-        if not patient_id or StudyParticipant.objects.filter(
+        if not patient_id or not _fits("person_source_value", patient_id) or StudyParticipant.objects.filter(
                 research_project=project, person_source_value_hash=get_deterministic_hash(patient_id)).exists():
             continue
+        name = str(ds.get("PatientName") or "").strip() or None
         StudyParticipant.objects.create(
             person_source_value=patient_id, alias1=generate_study_participant_alias1(),
-            name=str(ds.get("PatientName") or "").strip() or None, research_project=project)
+            name=name if name and _fits("name", name) else None, research_project=project)
 
 
 def create_local_job(project, input_dir: Path, config: dict | None):

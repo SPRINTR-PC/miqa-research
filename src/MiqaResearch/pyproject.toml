@@ -36,8 +36,9 @@ dependencies = [
     "docker>=7.2.0",
     "kubernetes>=37.0.3",
     "jsonschema>=4.26.0",
-    "opentelemetry-sdk>=1.45.3",
-    "opentelemetry-exporter-otlp-proto-http>=1.45.3",
+    "opentelemetry-sdk>=1.46.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.46.0",
+    "opentelemetry-instrumentation-logging>=0.67b1",
 ]
 
 [tool.uv]
