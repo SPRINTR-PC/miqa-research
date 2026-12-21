@@ -934,6 +934,15 @@ wheels = [
 ]
 
 [[package]]
+name = "execnet"
+version = "2.1.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/bf/89/780e11f9588d9e7128a3f87788354c7946a9cbb1401ad38a48c4db9a4f07/execnet-2.1.2.tar.gz", hash = "sha256:63d83bfdd9a23e35b9c6a3261412324f964c2ec8dcd8d3c6916ee9373e0befcd", size = 166622, upload-time = "2025-11-12T09:56:37.75Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ab/84/02fc1827e8cdded4aa65baef11296a9bbe595c474f0d6d758af082d849fd/execnet-2.1.2-py3-none-any.whl", hash = "sha256:67fba928dd5a544b783f6056f449e5e3931a5c378b128bc18501f7ea79e296ec", size = 40708, upload-time = "2025-11-12T09:56:36.333Z" },
+]
+
+[[package]]
 name = "fido2"
 version = "2.2.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1734,6 +1743,7 @@ dev = [
     { name = "pytest-benchmark" },
     { name = "pytest-django" },
     { name = "pytest-html-plus" },
+    { name = "pytest-xdist" },
     { name = "ruff" },
     { name = "sphinx" },
     { name = "sphinx-intl" },
@@ -1814,6 +1824,7 @@ dev = [
     { name = "pytest-benchmark" },
     { name = "pytest-django", specifier = ">=4.12.0" },
     { name = "pytest-html-plus", specifier = ">=1.0.1" },
+    { name = "pytest-xdist", specifier = ">=3.9.0" },
     { name = "ruff", specifier = ">=0.15.11" },
     { name = "sphinx" },
     { name = "sphinx-intl" },
@@ -2956,6 +2967,20 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/2c/2c/5a7fb93845079a9359d185d68b4f63bb1cdcd69d108d706837cdbdec4e69/pytest_html_plus-1.4.0.tar.gz", hash = "sha256:bcf46d8f8066e95efc254d79577cbd6f710dfa8077b316c6de7509e1933e167f", size = 30811, upload-time = "2026-10-31T17:41:05.615Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/8e/ec/9538d6627427a51977dd6260303691f7e1afa2495fcc09a85ab34933333d/pytest_html_plus-1.4.0-py3-none-any.whl", hash = "sha256:1c2e3678fe7424998023621d5417fc2246ed6d28295e2ddbea7f6cde6d24156c", size = 32799, upload-time = "2026-10-31T17:41:04.622Z" },
+]
+
+[[package]]
+name = "pytest-xdist"
+version = "3.9.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "execnet" },
+    { name = "pluggy" },
+    { name = "pytest" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/c4/b3/4ffa3bf16345aa32a161d0cc68de837fb9a01824e37d855d6bedbe5ee57c/pytest_xdist-3.9.0.tar.gz", hash = "sha256:be6fc4abb8221993f209b7b10ff02a00c98c42b14cf891b917bd56910ac2d1c8", size = 95780, upload-time = "2026-12-11T10:54:03.92Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/65/9e/9993bf7c539a34201a31328348358bab41816f938a448eb59f25b31a2f73/pytest_xdist-3.9.0-py3-none-any.whl", hash = "sha256:e382b84c0dbd00d6183b03ca2e10a1f39778e0fadc9f36a50096417bbb577186", size = 48406, upload-time = "2026-12-11T10:54:02.553Z" },
 ]
 
 [[package]]

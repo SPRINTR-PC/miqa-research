@@ -116,7 +116,7 @@ jobs:
         cache-dependency-glob: src/MiqaResearch/uv.lock
     - run: uv sync --locked
     - name: pytest (default selection)
-      run: uv run pytest --durations=20
+      run: uv run pytest -n auto --durations=20
 
   ocr:
     # On every push to a PR carrying the label, and when the label is added. Other labels start nothing.
