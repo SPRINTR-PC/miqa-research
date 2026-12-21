@@ -2,7 +2,7 @@
 
 Destination artifact for #19. Consolidates every decision made across #10–#18 into one buildable spec for `run_ocr_on_prom_data`. This whole epic was plan-don't-do (#10) when written — **§1–§9 below are now fully shipped** (#44–#51; the actual module lives at `MiqaResearch/tasks/ocr/`, not the `MiqaResearch/ocr/` layout §3 originally proposed — everything else in §1–§9 matches what shipped). Treat §1–§9 as a design record of the Hybrid Mode pipeline running in production today, not an open implementation task.
 
-**§10 is new, unshipped design** — wayfinder map #60 (VLM-Only OCR mode: design + benchmark), added after the base pipeline shipped, to add two opt-in settings on top of it. The implementing session for §10 should not need to re-open #61–#63.
+**§10 is shipped too** — wayfinder map #60 (VLM-Only OCR mode: design + benchmark), added after the base pipeline shipped, to add two opt-in settings on top of it. Settings live in `settings.py` and are documented for operators in the technical manual's `configuration.md`.
 
 Scope reminder from #10: one PROM form template in scope (`PROM_1_PRO_GI_GU_SWE`), CPU-only, acceptance = ≥95% field-level accuracy and ≤2 min/page for the **classic path** on modest CPU (4 cores). The VLM fallback is exempt from the 2 min/page bar (#18) but must never hang the task.
 
@@ -240,9 +240,9 @@ New management command, `evaluate_prom_ocr` (same style as `import_prom_form_tem
 - All latency figures (#17) were measured on an Apple M5 Max pinned to 4 threads, `num_gpu: 0` — explicitly flagged there as optimistic vs. the actual target server CPU. The timeout budgets in §2 carry that same uncertainty forward; re-measure on real target hardware and adjust `MIRES_OCR_VLM_*_TIMEOUT_SECONDS` before relying on them in production.
 - `MiqaResearch/interfaces/http/api/views/upload_data/upload_prom_data.py` is currently an empty stub (`from django.views import View`) — wiring the upload endpoint to actually enqueue `run_ocr_on_prom_data` is outside this epic's sub-issues and isn't specified here.
 
-## 10. OCR Pipeline Mode & GPU Acceleration (wayfinder map #60, unshipped)
+## 10. OCR Pipeline Mode & GPU Acceleration (wayfinder map #60, shipped)
 
-Two opt-in, deployment-level settings layered on top of the shipped Hybrid Mode pipeline (§1–§9), for installations with capable-enough hardware. Neither is implemented yet; this section is the buildable spec, mirroring how §1–§9 handed off #10's original design. Domain terms (**Classic Path**, **VLM Fallback / Escalation**, **OCR Pipeline Mode**, **GPU Acceleration (OCR)**) are in `GLOSSARY.md`.
+Two opt-in, deployment-level settings layered on top of the shipped Hybrid Mode pipeline (§1–§9), for installations with capable-enough hardware. Both are shipped; this section is the design record, mirroring how §1–§9 record #10's original design. Domain terms (**Classic Path**, **VLM Fallback / Escalation**, **OCR Pipeline Mode**, **GPU Acceleration (OCR)**) are in `GLOSSARY.md`.
 
 ### 10.1 Why
 
@@ -301,4 +301,4 @@ Latency: **~13.4s/page with GPU acceleration** (`num_gpu: -1`) vs **~166s/page C
 
 ### 10.5 Follow-up, explicitly non-blocking
 
-#61 flagged, but did not test, an alternative: use the full template field list per page (matching #17's original benchmark design) instead of `field_matching`'s page-scoped subset, specifically for VLM-Only Mode's prompts. The likely mechanism for the 82.8-vs-90.2 gap is that `field_matching`'s own localization misses (or mis-anchors a field to the wrong page) silently exclude that field from ever reaching the VLM under the page-scoped design — #17's full-list design has no such gate, so a field the classic path mislocates can still be read correctly. This is a real, plausible follow-up (a new research ticket re-benchmarking the full-list shape for VLM-Only Mode specifically) but was explicitly decided **not** to block this handoff — see wayfinder map #60's charting notes. The benchmark harness at branch `research/vlm-only-benchmark` (`tools/research/vlm_only_benchmark.py`) is reusable for that follow-up without rebuilding it from scratch.
+#61 flagged, but did not test, an alternative: use the full template field list per page (matching #17's original benchmark design) instead of `field_matching`'s page-scoped subset, specifically for VLM-Only Mode's prompts. The likely mechanism for the 82.8-vs-90.2 gap is that `field_matching`'s own localization misses (or mis-anchors a field to the wrong page) silently exclude that field from ever reaching the VLM under the page-scoped design — #17's full-list design has no such gate, so a field the classic path mislocates can still be read correctly. This is a real, plausible follow-up (a new research ticket re-benchmarking the full-list shape for VLM-Only Mode specifically) but was explicitly decided **not** to block this handoff — see wayfinder map #60's charting notes. The benchmark harness `tools/research/vlm_only_benchmark.py` is reusable for that follow-up without rebuilding it from scratch.
