@@ -162,6 +162,7 @@ def per_sample_results():
     return results
 
 
+@pytest.mark.ocr
 def test_given_a_correctly_located_box_the_detector_scores_it_correctly(per_sample_results):
     """Isolates the detector from box-discovery/region-carving noise, per the
     acceptance criteria: "given a correctly-located box, mark detection itself
@@ -186,6 +187,7 @@ def test_given_a_correctly_located_box_the_detector_scores_it_correctly(per_samp
     assert winner[1] >= mark_detection.THRESHOLDS["ranged-radio-grid"]
 
 
+@pytest.mark.ocr
 def test_mark_detection_produces_non_trivial_end_to_end_accuracy(per_sample_results):
     correct, total = 0, 0
     for _sample_id, (_matches, mark_results, ground_truth) in per_sample_results.items():
@@ -210,6 +212,7 @@ def test_mark_detection_produces_non_trivial_end_to_end_accuracy(per_sample_resu
     assert correct / total >= 0.05
 
 
+@pytest.mark.ocr
 def test_mark_detection_emits_a_result_with_option_localization_for_every_mark_type_field(per_sample_results):
     matches, mark_results, _ground_truth = per_sample_results["sample_01"]
     mark_type_matches = [m for m in matches if m.field_type in field_matching.MARK_FIELD_TYPES]
