@@ -120,7 +120,7 @@ def test_sso_only_get_forwards_query_params(client, settings):
         response = client.get("/accounts/login/?next=/foo")
 
     assert response.status_code == 302
-    ((state, _timestamp),) = client.session["socialaccount_states"].values()
+    ((state, *_),) = client.session["socialaccount_states"].values()  # (state, timestamp[, provider_id])
     assert state["next"] == "/foo"
 
 
