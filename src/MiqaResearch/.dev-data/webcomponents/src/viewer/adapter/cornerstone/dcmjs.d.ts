@@ -1,4 +1,4 @@
-// The parts of dcmjs (0.52, no bundled types) the adapter uses directly; `@cornerstonejs/adapters` uses the rest.
+// The parts of dcmjs (1.x, no bundled types) the adapter uses directly; `@cornerstonejs/adapters` uses the rest.
 declare module "dcmjs" {
   type Dataset = Record<string, unknown>;
   const dcmjs: {
