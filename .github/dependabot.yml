@@ -1,0 +1,11 @@
+# Keeps the GitHub Actions in .github/workflows/ up to date. Updates SHA pins together with
+# their "# vX.Y.Z" comment, and tag references (@v4) to newer tags.
+version: 2
+updates:
+- package-ecosystem: github-actions
+  directory: /
+  schedule:
+    interval: weekly
+  groups:
+    github-actions: # one PR for all action updates
+      patterns: ["*"]

@@ -446,7 +446,8 @@ A Script Version never names a raw image. Its `image_key` names a language, a ru
 release (for example `python-etl-v1` or `r-etl-v1`). The key is resolved through the
 operator-managed `MIRES_SANDBOX_IMAGE_ALLOWLIST`, a JSON object that maps each key to an image
 reference. In production each reference should be pinned by digest
-(`registry/…@sha256:…`).
+(`registry/…@sha256:…`). Each release's notes contain the pinned value to use (see
+[Releasing the container images](#heading-deployment-releases)).
 
 When a Script or Version is uploaded, its `image_key` is chosen from the file extension through
 `MIRES_ETL_SCRIPT_IMAGE_KEYS` (default `{".py": "python-etl-v1", ".r": "r-etl-v1"}`). An

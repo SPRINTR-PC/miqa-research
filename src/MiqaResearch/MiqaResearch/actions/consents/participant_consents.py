@@ -19,17 +19,14 @@ async def create_participant_consents(new_consents: list[UploadConsentSchema]) -
 
     participant_consent_types: dict[str, ParticipantConsentType] = {}
     new_consent_type_count = 0
-    default_research_project = None
-    for label in unique_consent_labels:
-        try:
-            consent_type = await ParticipantConsentType.objects.aget(label=label)
-        except ParticipantConsentType.DoesNotExist:
-            if default_research_project is None:
-                default_research_project = await _get_default_research_project()
-            consent_type = await ParticipantConsentType.objects.acreate(
-                label=label, research_project=default_research_project)
-            new_consent_type_count += 1
-        participant_consent_types[label] = consent_type
+    if unique_consent_labels:
+        # Types are unique per project (#226); this unbound client only files under the Consent Project (#433).
+        consent_project = await _get_default_research_project()
+        for label in unique_consent_labels:
+            consent_type, created = await ParticipantConsentType.objects.aget_or_create(
+                label=label, research_project=consent_project)
+            new_consent_type_count += created
+            participant_consent_types[label] = consent_type
 
     if new_consent_type_count:
         logger.debug(f"Created {new_consent_type_count} new participant consent types")
