@@ -76,6 +76,7 @@ dev = [
     "pytest-benchmark",
     "hypothesis",
     "moto[s3]>=5.0.0",
+    "pytest-xdist>=3.9.0",
 ]
 docs = [
     "sphinx",

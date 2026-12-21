@@ -1,0 +1,217 @@
+name: Python tests
+
+# MIRES (src/MiqaResearch) pytest suite, split by cost:
+#   unit           every PR: the default run (pyproject addopts deselects ocr, long_running, vlm, manuals).
+#   ocr            on demand only: the `run-ocr-tests` PR label, or "Run workflow" with `ocr` ticked.
+#   dicom          long_running DICOM ingestion/security/storage/NDPI tests, when DICOM code changes.
+#   etl-sandbox    long_running real-container sandbox tests (fresh images), when sandbox code changes.
+# Both long_running jobs can also be forced from "Run workflow". Not run in CI: `vlm` (needs a real
+# Ollama), `manuals` (manuals.yml), and the Kubernetes sandbox tests (need a NetworkPolicy-enforcing
+# cluster; run them locally, see tests/test_etl_sandbox_kubernetes_integration.py).
+
+on:
+  pull_request:
+    branches: [ main ]
+    types: [ opened, synchronize, reopened, labeled ]
+  workflow_dispatch:
+    inputs:
+      ocr:
+        description: "Run the OCR tests (real Tesseract over the PROM fixtures)"
+        type: boolean
+        default: false
+      dicom:
+        description: "Run the long_running DICOM tests"
+        type: boolean
+        default: false
+      etl_sandbox:
+        description: "Run the long_running ETL sandbox tests"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# A label event gets its own group, so adding `run-ocr-tests` doesn't cancel the PR's running unit job.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.action == 'labeled' && 'label' || 'run' }}
+  cancel-in-progress: true
+
+env:
+  UV_PYTHON: "3.14"
+  MIRES_SECRET_KEY: python-tests-ci
+  MIRES_DATABASE_URL: psql://postgres:postgres@localhost:5432/miqaresearch
+
+jobs:
+  changes:
+    # Path filters apply to PR pushes only; "Run workflow" chooses jobs by its inputs instead.
+    if: github.event_name == 'pull_request' && github.event.action != 'labeled'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      dicom: ${{ steps.filter.outputs.dicom }}
+      etl_sandbox: ${{ steps.filter.outputs.etl_sandbox }}
+    steps:
+    - uses: actions/checkout@v7
+    - uses: dorny/paths-filter@v3
+      id: filter
+      with:
+        filters: |
+          shared: &shared
+            - "src/MiqaResearch/pyproject.toml"
+            - "src/MiqaResearch/uv.lock"
+            - "src/MiqaResearch/conftest.py"
+            - "src/MiqaResearch/tests/conftest.py"
+            - "src/MiqaResearch/MiqaResearch/settings.py"
+            - "src/MiqaResearch/MiqaResearch/data/models/**"
+            - "src/MiqaResearch/MiqaResearch/data/migrations/**"
+            - ".github/workflows/python-tests.yml"
+          dicom:
+            - *shared
+            - "src/MiqaResearch/MiqaResearch/actions/dicom_ingest/**"
+            - "src/MiqaResearch/MiqaResearch/etl_datatypes/**"
+            - "src/MiqaResearch/MiqaResearch/etl_native_scripts/**"
+            - "src/MiqaResearch/MiqaResearch/tasks/dicom_handling/**"
+            - "src/MiqaResearch/tests/dicom_*.py"
+            - "src/MiqaResearch/tests/rustfs_service.py"
+            - "src/MiqaResearch/tests/test_dicom_security.py"
+            - "src/MiqaResearch/tests/test_dicom_ingestion_performance.py"
+            - "src/MiqaResearch/tests/test_dicom_storage_backend.py"
+            - "src/MiqaResearch/tests/test_ndpi_conversion.py"
+          etl_sandbox:
+            - *shared
+            - "src/MiqaResearch/MiqaResearch/etl_sandbox/**"
+            - "src/MiqaResearch/MiqaResearch/etl_shim/**"
+            - "src/MiqaResearch/MiqaResearch/etl_native_scripts/**"
+            - "src/MiqaResearch/MiqaResearch/etl_datatypes/**"
+            - "src/MiqaResearch/MiqaResearch/actions/dicom_ingest/**"
+            - "src/MiqaResearch/etl_sandbox*.Dockerfile"
+            - "src/MiqaResearch/tests/sandbox_*.py"
+            - "src/MiqaResearch/tests/dicom_*.py"
+            - "src/MiqaResearch/tests/rustfs_service.py"
+            - "src/MiqaResearch/tests/test_etl_sandbox_*.py"
+            - "src/MiqaResearch/tests/test_dicom_etl_sandbox_performance.py"
+
+  unit:
+    if: github.event_name == 'pull_request' && github.event.action != 'labeled'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/MiqaResearch
+    services:
+      postgres: &postgres
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: miqaresearch
+        ports: [ "5432:5432" ]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+    - uses: actions/checkout@v7
+    - uses: astral-sh/setup-uv@v7
+      with:
+        enable-cache: true
+        cache-dependency-glob: src/MiqaResearch/uv.lock
+    - run: uv sync --locked
+    - name: pytest (default selection)
+      run: uv run pytest -n auto --durations=20
+
+  ocr:
+    # On every push to a PR carrying the label, and when the label is added. Other labels start nothing.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.ocr) ||
+      (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'run-ocr-tests') &&
+       (github.event.action != 'labeled' || github.event.label.name == 'run-ocr-tests'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: src/MiqaResearch
+    services:
+      postgres: *postgres
+    steps:
+    - uses: actions/checkout@v7
+    - name: Install Tesseract (Swedish + English, as the OCR image)
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-swe
+    - uses: astral-sh/setup-uv@v7
+      with:
+        enable-cache: true
+        cache-dependency-glob: src/MiqaResearch/uv.lock
+    - run: uv sync --locked
+    - name: pytest -m ocr
+      run: uv run pytest -m ocr --durations=20
+
+  dicom:
+    needs: changes
+    # !cancelled(): still evaluate when `changes` is skipped (Run workflow).
+    if: >-
+      !cancelled() &&
+      ((github.event_name == 'workflow_dispatch' && inputs.dicom) || needs.changes.outputs.dicom == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: src/MiqaResearch
+    env:
+      MIRES_TEST_DICOM_S3_ENDPOINT_URL: http://localhost:9000
+    services:
+      postgres: *postgres
+      rustfs: &rustfs
+        image: rustfs/rustfs:1.0.0
+        env:
+          RUSTFS_ACCESS_KEY: MiresAccessKey
+          RUSTFS_SECRET_KEY: MiresSecretKey
+        ports: [ "9000:9000" ]
+    steps:
+    - uses: actions/checkout@v7
+    - uses: astral-sh/setup-uv@v7
+      with:
+        enable-cache: true
+        cache-dependency-glob: src/MiqaResearch/uv.lock
+    - run: uv sync --locked
+    - name: pytest -m long_running (DICOM)
+      run: >-
+        uv run pytest -m long_running --durations=20
+        tests/test_dicom_security.py
+        tests/test_dicom_ingestion_performance.py
+        tests/test_dicom_storage_backend.py
+        tests/test_ndpi_conversion.py
+
+  etl-sandbox:
+    needs: changes
+    if: >-
+      !cancelled() &&
+      ((github.event_name == 'workflow_dispatch' && inputs.etl_sandbox) || needs.changes.outputs.etl_sandbox == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: src/MiqaResearch
+    env:
+      MIRES_TEST_DICOM_S3_ENDPOINT_URL: http://localhost:9000
+    services:
+      postgres: *postgres
+      rustfs: *rustfs
+    steps:
+    - uses: actions/checkout@v7
+    - uses: astral-sh/setup-uv@v7
+      with:
+        enable-cache: true
+        cache-dependency-glob: src/MiqaResearch/uv.lock
+    - run: uv sync --locked
+    - name: Build the sandbox images
+      run: |
+        docker build -f etl_sandbox.Dockerfile -t mires-etl-sandbox-python:dev .
+        docker build -f etl_sandbox_r.Dockerfile -t mires-etl-sandbox-r:dev .
+    - name: pytest -m long_running (ETL sandbox, Compose only)
+      run: >-
+        uv run pytest -m long_running --durations=20 -k "not kubernetes"
+        tests/test_etl_sandbox_compose_integration.py
+        tests/test_etl_sandbox_r_integration.py
+        tests/test_etl_sandbox_image_conformance.py
+        tests/test_etl_sandbox_dicom_smoke.py
+        tests/test_dicom_etl_sandbox_performance.py

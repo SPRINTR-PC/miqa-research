@@ -3,6 +3,12 @@ name: .NET Test
 on:
   pull_request:
     branches: [ main ]
+    paths:
+      - src/dotnet/**
+      - tests/dotnet/**
+      - MiqaResearch.slnx
+      - .github/workflows/dotnet-test.yml
+  workflow_dispatch:
 
 permissions:
   contents: read

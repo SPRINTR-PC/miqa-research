@@ -36,6 +36,7 @@ def prom_data(db, tmp_path, settings):
     )
 
 
+@pytest.mark.ocr
 @pytest.mark.django_db
 def test_run_ocr_on_prom_data_stores_a_schema_valid_parsed_prom_form(prom_data, monkeypatch):
     # Real field_matching/mark_detection/merge (#47/#48/#50) run for real
