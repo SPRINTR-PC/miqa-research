@@ -64,7 +64,7 @@ export function peerImport(moduleId: string): Promise<unknown> {
 
 // ---- WSIViewport subclass: dmv tile cache options ------------------------------------------
 
-/** What `setWSI` touches of WSIViewport's private state (upstream WSIViewport.ts, 5.10.11). */
+/** What `setWSI` touches of WSIViewport's private state (upstream WSIViewport.ts, 5.29.8). */
 interface WsiInternals {
   microscopyElement: HTMLDivElement;
   imageIds: string[];
@@ -92,12 +92,20 @@ type DmvViewer = {
 /**
  * WSIViewport with dmv's tile cache options. Upstream constructs `VolumeImageViewer` with fixed
  * options (WSIViewport.ts `setWSI`), so dmv's default 1000-tile cache (~1 GiB at 512²) and no
- * preload apply. Same body as upstream 5.10.11 plus `tilesCacheSize` + `preload`.
+ * preload apply. Same body as upstream 5.29.8 plus `tilesCacheSize` + `preload`.
  * TODO: drop when upstream exposes the viewer options (upstream PR, see #285).
  */
 export class MiresWSIViewport extends WSIViewport {
   /** dmv tile cache, in tiles; set before setDataIds from the series' /metadata. */
   tilesCacheSize = 512;
+  /**
+   * Upstream returns a Float32Array; CS3D's `getAABB` (freehand area, ContourBaseTool) only
+   * treats real arrays as point lists and throws on it. A plain array, same values.
+   */
+  worldToIndex(point: Parameters<WSIViewport["worldToIndex"]>[0]): ReturnType<WSIViewport["worldToIndex"]> {
+    const [i, j, k] = super.worldToIndex(point);
+    return [i, j, k];
+  }
 
   async setWSI(imageIds: string[], client: Parameters<WSIViewport["setWSI"]>[1]): Promise<void> {
     const self = this as unknown as WsiInternals;
@@ -120,13 +128,13 @@ export class MiresWSIViewport extends WSIViewport {
       tilesCacheSize: this.tilesCacheSize,
       preload: 1, // dmv: preload one coarser resolution level (any non-null value)
     });
+    self.microscopyElement.innerText = ""; // before render: dmv ≥0.52 attaches the map synchronously
     viewer.render({ container: self.microscopyElement });
     viewer.deactivateDragPanInteraction();
     self.viewer = viewer;
     self.map = viewer.getMap();
     self.map.on("postrender", self.postrender);
     self.resize();
-    self.microscopyElement.innerText = "";
     Object.assign(self.microscopyElement.style, {
       "--ol-partial-background-color": "rgba(127, 127, 127, 0.7)",
       "--ol-foreground-color": "#000000",

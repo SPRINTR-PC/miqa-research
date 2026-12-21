@@ -13,13 +13,15 @@
     "test:run": "vitest run"
   },
   "dependencies": {
-    "@cornerstonejs/adapters": "5.10.11",
-    "@cornerstonejs/core": "5.10.11",
-    "@cornerstonejs/dicom-image-loader": "5.10.11",
-    "@cornerstonejs/metadata": "5.10.11",
-    "@cornerstonejs/tools": "5.10.11",
-    "dcmjs": "0.52.0",
-    "dicom-microscopy-viewer": "0.48.24",
+    "@cornerstonejs/adapters": "5.29.8",
+    "@cornerstonejs/core": "5.29.8",
+    "@cornerstonejs/dicom-image-loader": "5.29.8",
+    "@cornerstonejs/metadata": "5.29.8",
+    "@cornerstonejs/tools": "5.29.8",
+    "@dcmjs-org/core": "1.1.1",
+    "@dcmjs-org/legacy": "1.1.1",
+    "dcmjs": "1.1.1",
+    "dicom-microscopy-viewer": "0.52.2",
     "dicomweb-client": "0.11.3",
     "katex": "^0.18.7",
     "lit": "^3.3.2",
@@ -36,7 +38,9 @@
   },
   "overrides": {
     "@kitware/vtk.js": {
-      "fflate": "0.7.5"
-    }
+      "fflate": "0.7.5",
+      "shelljs": "0.10.0"
+    },
+    "uuid": "11.1.1"
   }
 }
