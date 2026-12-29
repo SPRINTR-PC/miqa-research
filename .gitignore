@@ -110,6 +110,7 @@ src/MiqaResearch/db.sqlite3
 # Testing
 # =============================================
 src/MiqaResearch/report_output/
+src/MiqaResearch/.pytest_worker_jsons/
 
 # ==============================================================================
 # Web Components (Lit / TypeScript / Node.js)

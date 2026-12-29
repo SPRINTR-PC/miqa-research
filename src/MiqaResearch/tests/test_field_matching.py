@@ -143,6 +143,7 @@ def matches_by_sample():
     return results
 
 
+@pytest.mark.ocr
 def test_label_localization_hit_rate_approaches_16s_measured_96_percent(matches_by_sample):
     all_matches = [m for matches in matches_by_sample.values() for m in matches]
     hits = sum(1 for m in all_matches if m.label_match_score >= field_matching.MIN_ANCHOR_SCORE)
@@ -154,6 +155,7 @@ def test_label_localization_hit_rate_approaches_16s_measured_96_percent(matches_
     assert hits / len(all_matches) >= 0.90
 
 
+@pytest.mark.ocr
 def test_sample_09s_swapped_pages_resolve_with_no_page_order_special_casing(matches_by_sample):
     """sample_09 has physical pages 3/4 swapped relative to every other sample
     (a realistic scanning artifact, #16). Searching all pages per field, rather
@@ -172,6 +174,7 @@ def test_sample_09s_swapped_pages_resolve_with_no_page_order_special_casing(matc
     assert page_of("sample_09", q12) != page_of("sample_01", q12)
 
 
+@pytest.mark.ocr
 def test_non_mark_fields_get_a_plausible_bounded_text_value(matches_by_sample):
     non_mark_matches = [
         m
@@ -189,6 +192,7 @@ def test_non_mark_fields_get_a_plausible_bounded_text_value(matches_by_sample):
     assert all(len(m.text_value) < 250 for m in with_a_value)
 
 
+@pytest.mark.ocr
 def test_mark_type_fields_get_no_text_value_from_this_stage(matches_by_sample):
     mark_matches = [
         m for matches in matches_by_sample.values() for m in matches if m.field_type in field_matching.MARK_FIELD_TYPES
